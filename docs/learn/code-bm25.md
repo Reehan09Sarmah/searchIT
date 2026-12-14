@@ -69,6 +69,19 @@ Builds the searchable index. Created once; used for every query.
   - `search("zzzz")` -> `[]`
 - **Why drop zeros:** a product with no matching word is not a "result", and a shorter list is honest.
 
+## `build_index(products, config=None)`
+- **In:** the products table and, optionally, a config dict (`k1`, `b`, `variant`). If none is given it reads `configs/bm25.yaml`.
+- **Out:** a ready-to-use `BM25Index`.
+- **Steps:** choose variant (a) or (b) from the config (`b` adds the selected feature values); build every product's text with `product_text`; build the index with the config's `k1` and `b`.
+- **Example:** config `{k1: 1.8, b: 0.45, variant: b}` -> an index whose `.k1` is 1.8 and `.b` is 0.45, and where the search `crimson` finds a product whose only mention of crimson is in its `color` feature.
+
+# `src/searchit/config.py`
+
+## `load_config(name, config_dir=CONFIG_DIR)`
+- **In:** the config name, for example `"bm25"`.
+- **Out:** a dict read from `configs/<name>.yaml`.
+- **Example:** `load_config("bm25")` -> `{"k1": 1.8, "b": 0.45, "variant": "b"}`
+
 ---
 
 # `src/searchit/eval/run.py`

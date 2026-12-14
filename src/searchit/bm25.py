@@ -4,6 +4,8 @@ from math import log
 
 import numpy as np
 
+from searchit.config import load_config
+
 SELECTED_FEATURES = {"color", "material", "primarymaterial", "style", "finish", "producttype"}
 NAME_REPEATS = 3
 
@@ -61,3 +63,10 @@ class BM25Index:
         scores = self.scores(tokenize(query))
         top = np.argsort(-scores, kind="stable")[:k]
         return [int(pid) for pid in self.ids[top[scores[top] > 0]]]
+
+
+def build_index(products, config=None):
+    config = config or load_config("bm25")
+    with_features = {"a": False, "b": True}[config["variant"]]
+    docs = [product_text(row, with_features) for _, row in products.iterrows()]
+    return BM25Index(products["product_id"], docs, config["k1"], config["b"])
