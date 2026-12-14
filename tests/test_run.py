@@ -1,0 +1,36 @@
+from pytest import approx
+
+from searchit.eval.run import evaluate
+from searchit.eval.split import query_folds
+
+GAINS = {q: {10 * q + 1: 2, 10 * q + 2: 1, 10 * q + 3: 0} for q in range(10)}
+QUERIES = {q: str(q) for q in range(10)}
+FOLDS = query_folds(list(range(10)))
+
+
+def oracle(text):
+    gains = GAINS[int(text)]
+    return sorted(gains, key=gains.get, reverse=True)
+
+
+def test_oracle_scores_one():
+    result = evaluate(oracle, QUERIES, GAINS, FOLDS)
+    assert result["ndcg"]["mean"] == approx(1.0)
+    assert result["capped_recall"]["mean"] == approx(1.0)
+    assert len(result["ndcg"]["folds"]) == 5
+
+
+def test_empty_ranking_scores_zero():
+    result = evaluate(lambda text: [], QUERIES, GAINS, FOLDS)
+    assert result["ndcg"]["mean"] == 0.0
+    assert result["recall"]["mean"] == 0.0
+
+
+def test_query_without_relevant_products_is_skipped():
+    gains = {**GAINS, 5: {51: 0, 52: 0}}
+    result = evaluate(oracle_with(gains), QUERIES, gains, FOLDS)
+    assert result["ndcg"]["mean"] == approx(1.0)
+
+
+def oracle_with(gains):
+    return lambda text: sorted(gains[int(text)], key=gains[int(text)].get, reverse=True)
