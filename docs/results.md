@@ -83,7 +83,7 @@ Reproduce: `uv run python scripts/tune_bm25.py` (about 35 seconds).
 - **The grid edge:** `k1 = 2.0` is the top of the grid and was chosen in most folds, so the true optimum may be a bit higher. The expected extra gain is small (the surface is flat), so we did not extend the grid.
 
 ### Chosen values going forward
-**`k1 = 1.8`, `b = 0.45`** is the middle of the settings chosen on the training folds and sits next to the best single setting on all queries (`k1 = 2.0`, `b = 0.6` by NDCG@10). We keep the default code values (1.5 / 0.75) in `BM25Index` for now and treat the tuned pair as the setting to use when BM25 feeds later stages, such as RRF. The honest score for it is the "tuned" row above (NDCG@10 about 0.73), not a number measured on all queries.
+**`k1 = 1.8`, `b = 0.45`** was chosen by NDCG@10 in 2 of the 5 folds, is a grid neighbour of the other three folds' choices, and scores 0.730 on all queries, within 0.001 of the best single setting (`k1 = 2.0`, `b = 0.6`: 0.731). We keep the default code values (1.5 / 0.75) in `BM25Index` for now and treat the tuned pair as the setting to use when BM25 feeds later stages, such as RRF. The honest score for it is the "tuned" row above (NDCG@10 about 0.73), not a number measured on all queries.
 
 ### What we do next
 Use these BM25 numbers as the line that later methods (embeddings, RRF) must beat. Failures that BM25 cannot fix with knobs (store name in the query, vague queries) are in `notebooks/02_bm25_examples.ipynb`.
