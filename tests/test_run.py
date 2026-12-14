@@ -34,3 +34,11 @@ def test_query_without_relevant_products_is_skipped():
 
 def oracle_with(gains):
     return lambda text: sorted(gains[int(text)], key=gains[int(text)].get, reverse=True)
+
+
+def test_per_query_scores_returns_each_query():
+    from searchit.eval.run import per_query_scores
+
+    scores = per_query_scores(oracle, QUERIES, GAINS, [0, 1], 500, 10)
+    assert set(scores["ndcg"]) == {0, 1}
+    assert scores["ndcg"][0] == approx(1.0)
