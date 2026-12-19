@@ -1,0 +1,5 @@
+model: BAAI/bge-small-en-v1.5
+max_seq_length: 256
+description_words: 100
+query_prefix: true
+k: 500

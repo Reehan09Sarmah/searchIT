@@ -15,3 +15,14 @@ def paired_comparison(scores_a, scores_b, n_boot=10000, seed=0, tol=1e-9):
         "ci_low": float(np.percentile(means, 2.5)),
         "ci_high": float(np.percentile(means, 97.5)),
     }
+
+
+def overlap_counts(ranked_a, ranked_b, relevant, k):
+    in_a = set(ranked_a[:k]) & relevant
+    in_b = set(ranked_b[:k]) & relevant
+    return {
+        "a_only": len(in_a - in_b),
+        "both": len(in_a & in_b),
+        "b_only": len(in_b - in_a),
+        "neither": len(relevant - in_a - in_b),
+    }

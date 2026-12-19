@@ -38,3 +38,17 @@ def test_constant_gain_gives_tight_positive_interval():
     r = paired_comparison({q: 0.2 for q in range(30)}, {q: 0.3 for q in range(30)})
     assert r["ci_low"] == approx(0.1) and r["ci_high"] == approx(0.1)
     assert r["improved"] == 1.0
+
+
+def test_overlap_counts():
+    from searchit.eval.compare import overlap_counts
+
+    result = overlap_counts([1, 2, 3, 4], [3, 4, 5, 6], {1, 3, 5, 9}, k=3)
+    assert result == {"a_only": 1, "both": 1, "b_only": 1, "neither": 1}
+
+
+def test_overlap_respects_k():
+    from searchit.eval.compare import overlap_counts
+
+    result = overlap_counts([1, 2, 3], [3, 2, 1], {3}, k=1)
+    assert result == {"a_only": 0, "both": 0, "b_only": 1, "neither": 0}
