@@ -25,8 +25,10 @@ At search time only the query is encoded, then compared with the saved vectors. 
 (The alternative, a **cross-encoder**, reads the query and one product *together*. It is more accurate but must run
 once per product per query, which is far too slow for 43,000 products. It will come later as a *re-ranker* of a short list.)
 
-Our model: `BAAI/bge-small-en-v1.5`, run with `sentence-transformers`. About 33 million parameters, 384 numbers per text.
-We use it as it is (no fine-tuning yet).
+Our models, both run with `sentence-transformers` and used as they are (no fine-tuning yet):
+- `BAAI/bge-small-en-v1.5`: about 33 million parameters, 384 numbers per text. The main model.
+- `BAAI/bge-base-en-v1.5`: about 110 million parameters, 768 numbers per text. Same recipe, same maximum length, reported as a second row to see
+  whether a bigger model is worth its cost. Storage doubles (768 numbers: about 132 MB) and encoding is several times slower.
 
 ## Cosine similarity, by hand
 "Close" means the angle between two vectors is small. **Cosine similarity** measures that angle:
@@ -125,7 +127,7 @@ mistake. We will look at this query directly in notebook 03.
 - **Exact words that matter**: a query word the shopper insists on can be diluted by meaning-based fuzziness.
 - **No fine-tuning**: the model has never seen furniture-store queries and our labels.
 - **Opaque**: we cannot say *why* a product scored high, unlike BM25's word counts.
-- **Long text is cut off** at the model's maximum length (see knobs).
+- **Long text is cut off** at 256 tokens, so the end of a long description is never seen.
 
 These strengths and weaknesses are mirror images of BM25's, which is why we will later combine the two (RRF, Stage 3).
 
@@ -172,16 +174,17 @@ The description was under 100 words, so nothing was cut.
 
 Across the catalog (estimated with this recipe): the text is **85 words on average** (median 90, 95% below 133). 22% of products
 have a description longer than 100 words (those get cut), and 14% have none. The model counts word *pieces* (tokens), which are
-usually more than words, so we expect roughly 1.3 to 1.5 times as many tokens as words. We will measure the real token counts when we build.
+usually more than words, so we expect roughly 1.3 to 1.5 times as many tokens as words. **The maximum length is fixed at 256 tokens**
+(about 95% of the texts fit); anything longer is cut at the end. When we build, we check the real share that fits with the model's own tokenizer and report it.
 
 ## Knobs we will tune and what each one changes
 | Knob | What it changes | Start | Cost to test |
 |---|---|---|---|
 | **Query prefix** on/off | The BGE authors suggest putting a short instruction ("Represent this sentence for searching relevant passages: ") in front of *queries* (not products) when a short query searches longer text. It nudges the query vector toward "looking for a passage". The model card says it works acceptably without it; we will test it ourselves. | try both | cheap: only the 480 queries are re-encoded |
-| **Description length** (words kept) | More description = more detail and more words the query can match, but the useful name/category signal is diluted and encoding is slower. Zero = no description. | 100 (try 0, 50, 100, 200) | slow: every product is re-encoded |
-| **Max sequence length** (tokens) | Text beyond this is silently cut. Shorter = faster and less memory, but may drop the end of long descriptions. The model's limit is 512. | 512 (try 128, 256) | slow: every product is re-encoded |
+| **Description length** (words kept) | More description = more detail and more words the query can match, but the useful name/category signal is diluted and encoding is slower. Zero = no description. | 100 | slow: every product is re-encoded. We only test 0, 50, 100 and 200 *after* reporting how long one full encoding takes. |
 
-Everything else is fixed for this phase: model, normalised vectors, exact search, top 500, the product text recipe.
+**No longer a knob: maximum sequence length.** It is fixed at **256 tokens**, because about 95% of the texts fit and a longer limit mainly slows encoding.
+Everything else is also fixed for this phase: the models, normalised vectors, exact search, top 500, the product text recipe.
 
 **Choosing without cheating:** as with BM25, any knob value is picked using the training queries of each fold only, and reported on the held-out test queries.
 (The model itself is not trained on our labels, but choosing a knob by looking at labels is still a mild form of learning.)
@@ -197,4 +200,7 @@ Same setup as BM25, so numbers are directly comparable:
 
   Counted over all relevant products and averaged per query. This tells us whether dense *adds* products BM25 cannot reach (a reason to combine them) or mostly finds the same ones.
 - **Notebook `03_dense_examples.ipynb`:** the same 5 queries as notebook 02 (bathroom lighting, ergonomic chair, wayfair coffee table, oriental vanity, stainless steel free standing shower caddy), BM25 and dense side by side, with the relevant products each one missed.
-- **Housekeeping:** product vectors are saved to `data/embeddings/` (gitignored), and the encoding time (and the device it ran on) is recorded in `docs/results.md`.
+- **Two models:** the same table for `bge-small` (384 numbers) and `bge-base` (768 numbers), as two rows, with the encoding time of each.
+  If encoding `bge-base` on the laptop is too slow, a Colab notebook encodes the products on a GPU and saves the vectors file, which is copied into `data/embeddings/`.
+- **Housekeeping:** product vectors are saved to `data/embeddings/` (gitignored), and the encoding time (and the device it ran on) for both models is recorded in `docs/results.md`.
+  Downloads stay inside the project: the `uv` cache in `.cache/uv` and the Hugging Face model cache in `.cache/huggingface` (both gitignored), and torch is the CPU build.
