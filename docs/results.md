@@ -136,7 +136,9 @@ The query prefix (on or off) is chosen per fold using only the training queries 
 | bge-small-en-v1.5, query prefix on | 0.764 ± 0.026 | 0.697 ± 0.034 | 0.739 ± 0.025 |
 | bge-small-en-v1.5, query prefix off | 0.754 ± 0.025 | 0.687 ± 0.033 | 0.723 ± 0.021 |
 | **bge-small-en-v1.5, prefix chosen on train folds (= on)** | 0.764 ± 0.026 | 0.697 ± 0.034 | 0.739 ± 0.025 |
-| bge-base-en-v1.5 (768 numbers) | pending: encode on Colab (`notebooks/colab_encode_products.ipynb`), copy the file to `data/embeddings/`, run `scripts/run_dense.py` | | |
+| bge-base-en-v1.5 (768 numbers), query prefix on | 0.781 ± 0.020 | 0.714 ± 0.028 | 0.745 ± 0.026 |
+| bge-base-en-v1.5, query prefix off | 0.779 ± 0.019 | 0.713 ± 0.027 | 0.734 ± 0.027 |
+| **bge-base-en-v1.5, prefix chosen on train folds (= on)** | 0.781 ± 0.020 | 0.714 ± 0.028 | 0.745 ± 0.026 |
 
 Reproduce: `uv run python scripts/encode_products.py BAAI/bge-small-en-v1.5` then `uv run python scripts/run_dense.py`.
 
@@ -145,19 +147,34 @@ Reproduce: `uv run python scripts/encode_products.py BAAI/bge-small-en-v1.5` the
 |---|---|---|---|
 | bge-small-en-v1.5 | laptop CPU (Intel, torch CPU build) | **2,076 s (34.6 min)**, plus 80 s to load the model | 66 MB |
 | bge-base-en-v1.5 | laptop CPU, projected from a 200-product test (54 s) | about 3.2 hours, so it goes to Colab | about 132 MB |
-| bge-base-en-v1.5 | Colab GPU | pending (the notebook records it) | |
+| bge-base-en-v1.5 | Colab GPU (Tesla T4), from the notebook's `.json` | **295.5 s (4.9 min)** | 132 MB |
 
 Token lengths (bge-small tokenizer, full catalog): mean 105 tokens, 95th percentile 163, **99.98% of the texts fit within 256 tokens** (7 products are cut).
-Searching one query (encoding the query plus the exact search) takes about 48 ms on the laptop CPU with the prefix.
+The bge-base file has exactly the same token statistics as the laptop run, which confirms the Colab text is identical to the project's.
+The two encoding times are on different hardware (laptop CPU vs a GPU) and must not be compared as model speeds.
+Searching one query (encoding the query plus the exact search) takes about 30 to 48 ms for bge-small and about 72 ms for bge-base on the laptop CPU with the prefix (run-to-run variation is large).
 The description-length sweep (0 / 50 / 100 / 200 words) has not been run; every value needs a full re-encoding of about 35 minutes for bge-small.
 
-### Paired comparison, dense (prefix on) minus BM25
+### Paired comparison, dense (prefix chosen on train folds) minus BM25
 Per query, over 479 scorable queries, paired bootstrap 95% interval.
+
+| model | metric | mean diff | 95% CI | improved | worse | same |
+|---|---|---|---|---|---|---|
+| bge-small | capped Recall@500 | -0.0252 | [-0.0409, -0.0087] | 31.5% | 60.3% | 8.1% |
+| bge-small | NDCG@10 | +0.0082 | [-0.0109, +0.0277] | 36.7% | 38.6% | 24.6% |
+| bge-base | capped Recall@500 | -0.0079 | [-0.0237, +0.0085] | 37.0% | 52.4% | 10.6% |
+| bge-base | NDCG@10 | +0.0143 | [-0.0046, +0.0334] | 40.5% | 35.7% | 23.8% |
+
+### Paired comparison, bge-base minus bge-small
+Same method; both with their prefix chosen on the train folds (on in all folds).
 
 | metric | mean diff | 95% CI | improved | worse | same |
 |---|---|---|---|---|---|
-| capped Recall@500 | -0.0252 | [-0.0409, -0.0087] | 31.5% | 60.3% | 8.1% |
-| NDCG@10 | +0.0082 | [-0.0109, +0.0277] | 36.7% | 38.6% | 24.6% |
+| capped Recall@500 | +0.0173 | [+0.0089, +0.0259] | 53.9% | 35.1% | 11.1% |
+| NDCG@10 | +0.0061 | [-0.0062, +0.0186] | 39.0% | 34.4% | 26.5% |
+
+**Is bge-base clearly better?** On **recall, yes**: the interval is above zero (+1.7 points of capped Recall@500, better on 54% of queries and worse on 35%). On **NDCG@10, not clearly**: +0.006 with an interval that includes zero. Against BM25, bge-base is no longer clearly worse at recall (interval includes zero) and is still not clearly different on NDCG@10.
+The price: twice the vector storage (132 MB vs 66 MB) and about 2.4 times the query encoding time on the laptop CPU; encoding the catalog needs a GPU or about 3 hours on the laptop.
 
 ### Overlap: who finds the relevant products in their top 500
 For every relevant product (a = dense, b = BM25), is it in dense's top 500, BM25's, both, or neither?
@@ -169,6 +186,16 @@ For every relevant product (a = dense, b = BM25), is it in dense's top 500, BM25
 | Exact only, all products pooled | 2,117 (8.3%) | 16,851 (66.1%) | 2,571 (10.1%) | 3,940 (15.5%) |
 | Exact only, average per query | 5.6% | 79.0% | 7.0% | 8.4% |
 
+Same table for **bge-base**:
+
+| relevant | dense only | both | BM25 only | neither |
+|---|---|---|---|---|
+| Exact + Partial, all products pooled | 19,563 (11.4%) | 64,672 (37.8%) | 22,492 (13.1%) | 64,427 (37.6%) |
+| Exact + Partial, average per query | 9.8% | 61.6% | 10.6% | 18.0% |
+| Exact only, all products pooled | 2,359 (9.3%) | 17,119 (67.2%) | 2,303 (9.0%) | 3,698 (14.5%) |
+| Exact only, average per query | 6.6% | 80.4% | 5.5% | 7.4% |
+
+With bge-base the pair reaches 82.0% of the relevant products per query (bge-small: 81.6%), and 92.5% for Exact only (91.6%). The larger model finds a few more products BM25 misses, but the gain from combining is almost the same.
 (The pooled rows are dominated by queries with thousands of relevant products; the per-query rows count every query once.)
 
 ### What it means
@@ -178,5 +205,8 @@ For every relevant product (a = dense, b = BM25), is it in dense's top 500, BM25
 - **Dense fixes BM25's worst failures** (store name, vague queries) and **loses on brand and model names and exact attributes**; examples are in `notebooks/03_dense_examples.ipynb`.
 - **The prefix helps.** Turning the query prefix on is better on every metric (NDCG@10 +0.016, capped recall +0.010), consistent with the model card.
 - **Caveat on fairness:** unjudged products count as misses. Dense returns somewhat more of them than BM25 (16.8% of its top 10 vs 12.8%; 61% of its top 500 vs 51%), so its scores are probably under-counted a little more than BM25's. The net effect is unknown.
-- **bge-base:** not evaluated yet (waiting for the Colab encoding).
+- **bge-base:** see the comparison above. Clearly better than bge-small on recall, not clearly better on NDCG@10, and about the same as BM25 within noise.
+
+### Note on "oriental vanity"
+Dense returned plain vanities (product type right, style ignored); the 0.93 NDCG@10 is helped by the annotators labeling plain vanities as relevant (Partial). It shows dense got the product type right, not that it understood "oriental".
 

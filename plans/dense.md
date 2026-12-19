@@ -49,3 +49,10 @@
 ### Task 4: Notebook 03
 **Files:** Create `notebooks/03_dense_examples.ipynb` (BM25 vs dense side by side for the 5 queries of notebook 02, plus missed relevant products for the bad ones).
 - [ ] Build, execute, check every claim against the output, commit.
+
+### Optional (not started): description-length sweep, Colab only
+Re-encode with 0, 50, 100 (done) and 200 description words and compare, picking the value on the training queries of each fold.
+Needs a full re-encoding per value, so run it on a Colab GPU, not the laptop (about 35 minutes each for bge-small on the laptop).
+Needs `notebooks/colab_encode_products.ipynb` to take the number of words as a setting and to save `..._w{words}.npz`.
+Skipped for now by decision of the user; only start when asked.
+

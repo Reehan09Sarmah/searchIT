@@ -56,7 +56,7 @@ def main():
     print("| system | capped Recall@500 | Recall@500 | NDCG@10 |")
     print("|---|---|---|---|")
     print(row("BM25 (configs/bm25.yaml)", bm25_scores, folds))
-    notes, comparisons, overlaps = [], [], []
+    notes, comparisons, overlaps, tuned_by_model = [], [], [], {}
     for model_name in MODELS:
         path = vectors_path(model_name, words)
         if not path.exists():
@@ -82,6 +82,7 @@ def main():
                 tuned[metric].update({q: table[prefix][metric][q] for q in test})
             tuned_rank.update({q: rankings[prefix][q] for q in test})
         print(row(f"**{short}, prefix chosen on train folds**", tuned, folds))
+        tuned_by_model[short] = tuned
         notes.append(f"{short}: prefix chosen per fold (on = True): {chosen}; ms per query (encode + search) on/off: "
                      f"{seconds[True]:.1f}/{seconds[False]:.1f}")
         for metric in ("capped_recall", "ndcg"):
@@ -98,6 +99,16 @@ def main():
                     totals[key] += counts[key]
                     shares[key].append(counts[key] / len(relevant))
             overlaps.append((short, label, totals, {key: float(np.mean(v)) for key, v in shares.items()}))
+
+    if len(tuned_by_model) == 2:
+        small, base = tuned_by_model.values()
+        print("\nbge-base minus bge-small (prefix chosen on train folds), per query, all queries")
+        print("| metric | mean diff | 95% CI | improved | worse | same |")
+        print("|---|---|---|---|---|---|")
+        for metric in ("capped_recall", "ndcg"):
+            r = paired_comparison(small[metric], base[metric])
+            print(f"| {metric} | {r['mean_diff']:+.4f} | [{r['ci_low']:+.4f}, {r['ci_high']:+.4f}] "
+                  f"| {r['improved']:.1%} | {r['worse']:.1%} | {r['same']:.1%} |")
 
     print("\ndense (chosen prefix) minus BM25, per query, all queries")
     print("| model | metric | mean diff | 95% CI | improved | worse | same |")
