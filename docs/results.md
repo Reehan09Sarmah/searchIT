@@ -221,3 +221,62 @@ With bge-base the pair reaches 82.0% of the relevant products per query (bge-sma
 ### Note on "oriental vanity"
 Dense returned plain vanities (product type right, style ignored); the 0.93 NDCG@10 is helped by the annotators labeling plain vanities as relevant (Partial). It shows dense got the product type right, not that it understood "oriental".
 
+## Hybrid retrieval, BM25 + dense with RRF (Stage 3)
+
+Setup: Reciprocal Rank Fusion of the BM25 list and the dense list (`docs/learn/rrf.md`), both input lists 1000 deep, fused list cut to 1000, ties by product id.
+Same 5 folds, relevant = Exact or Partial. The **primary metric is capped Recall@500** (a pre-registered decision, `docs/decisions.md`); NDCG@10 and oracle NDCG@10 are secondary and decided nothing.
+`k` and the dense weight are chosen per fold on the training queries only, by capped Recall@500, from k in {10, 30, 60, 100} x weight in {0.5, 0.75, 1, 1.5, 2}.
+Dense inputs use the query prefix, as chosen in Stage 2. Reproduce: `uv run python scripts/run_hybrid.py`.
+
+| system | capped Recall@500 | Recall@500 | NDCG@10 |
+|---|---|---|---|
+| BM25 (`configs/bm25.yaml`) | 0.789 ± 0.017 | 0.723 ± 0.021 | 0.731 ± 0.035 |
+| bge-small alone | 0.764 ± 0.026 | 0.697 ± 0.034 | 0.739 ± 0.025 |
+| **hybrid, BM25 + bge-small** | **0.823 ± 0.017** | 0.755 ± 0.025 | 0.768 ± 0.038 |
+| bge-base alone | 0.781 ± 0.020 | 0.714 ± 0.028 | 0.745 ± 0.026 |
+| hybrid, BM25 + bge-base | 0.826 ± 0.014 | 0.758 ± 0.023 | 0.777 ± 0.031 |
+
+Settings chosen per fold (k, dense weight): bge-small (100, 0.75) in all 5 folds; bge-base (100, 1.0) in 4 folds and (100, 0.75) in 1.
+**The best k was the largest value in the grid in every fold**, so a larger k may do slightly better; it was not tested, because the grid was fixed in advance.
+
+### Paired comparisons (per query, all queries, 95% bootstrap interval)
+| comparison | metric | mean diff | 95% CI | improved | worse | same |
+|---|---|---|---|---|---|---|
+| bge-small hybrid minus BM25 | capped Recall@500 | +0.0334 | [+0.0243, +0.0433] | 50.3% | 25.1% | 24.6% |
+| bge-small hybrid minus BM25 | NDCG@10 | +0.0374 | [+0.0254, +0.0499] | 43.2% | 24.8% | 31.9% |
+| bge-small hybrid minus bge-small alone | capped Recall@500 | +0.0586 | [+0.0485, +0.0688] | 70.6% | 17.3% | 12.1% |
+| bge-small hybrid minus bge-small alone | NDCG@10 | +0.0292 | [+0.0150, +0.0433] | 45.9% | 25.7% | 28.4% |
+| bge-base hybrid minus BM25 | capped Recall@500 | +0.0366 | [+0.0266, +0.0472] | 52.4% | 26.7% | 20.9% |
+| bge-base hybrid minus BM25 | NDCG@10 | +0.0462 | [+0.0327, +0.0601] | 46.3% | 21.5% | 32.2% |
+| bge-base hybrid minus bge-base alone | capped Recall@500 | +0.0445 | [+0.0357, +0.0531] | 67.0% | 18.8% | 14.2% |
+| bge-base hybrid minus bge-base alone | NDCG@10 | +0.0319 | [+0.0195, +0.0440] | 45.3% | 26.3% | 28.4% |
+| **bge-base hybrid minus bge-small hybrid** | **capped Recall@500** | **+0.0032** | **[-0.0016, +0.0077]** | 39.5% | 31.3% | 29.2% |
+| bge-base hybrid minus bge-small hybrid | NDCG@10 (secondary) | +0.0088 | [+0.0007, +0.0170] | 33.4% | 26.7% | 39.9% |
+
+### Which dense model? Decided by the pre-registered rule
+Rule (written to `docs/decisions.md` before the run): keep bge-base only if the capped Recall@500 interval against the bge-small hybrid is above zero **and** the mean gain is at least 0.01.
+Result: interval [-0.0016, +0.0077] includes zero and the mean gain is +0.0032, below 0.01. **Both conditions fail, so the hybrid uses bge-small.** (The secondary NDCG@10 gain of +0.009 has an interval that barely clears zero; it is not used for the decision.)
+
+### Shortlist size on the hybrid list (bge-small, per-fold tuned settings)
+| k | Recall@k | Exact-only Recall@k | oracle NDCG@10 | BM25 alone: Recall@k / Exact-only / oracle |
+|---|---|---|---|---|
+| 10 | n/a | n/a | 0.806 ± 0.035 | n/a / n/a / 0.777 |
+| 20 | n/a | n/a | 0.884 ± 0.031 | n/a / n/a / 0.864 |
+| 50 | 0.258 ± 0.024 | 0.552 ± 0.030 | 0.934 ± 0.019 | 0.248 / 0.531 / 0.919 |
+| 100 | 0.405 ± 0.020 | 0.689 ± 0.031 | 0.954 ± 0.015 | 0.386 / 0.660 / 0.942 |
+| 200 | 0.570 ± 0.020 | 0.796 ± 0.029 | 0.967 ± 0.010 | 0.542 / 0.774 / 0.958 |
+| 300 | 0.656 ± 0.021 | 0.842 ± 0.025 | 0.971 ± 0.010 | 0.628 / 0.818 / 0.962 |
+| 500 | 0.755 ± 0.025 | 0.891 ± 0.024 | 0.979 ± 0.008 | 0.723 / 0.860 / 0.968 |
+| 1000 | 0.863 ± 0.026 | 0.936 ± 0.029 | 0.984 ± 0.006 | 0.835 / 0.909 / 0.979 |
+
+(The bge-base hybrid is within about one point of these at every k: oracle NDCG@10 0.957 at 100, 0.967 at 200, 0.986 at 1000.)
+
+**Where the oracle ceiling flattens:** around k = 100 to 200 (0.954 to 0.967); from 200 to 1000 it adds 1.7 points in all (0.967 to 0.984), against 2.1 points for BM25 over the same range (0.958 to 0.979). The hybrid ceiling is 0.5 to 3 points above BM25's at every k (3 points at k = 10, 0.5 at k = 1000). Recall keeps rising: Exact + Partial still gains about 11 points from 500 to 1000 (0.755 to 0.863), as with BM25.
+Caveat as before: deeper ranks hold more unjudged products (counted as 0), so the ceiling past about 200 is probably underestimated.
+
+### What it means
+- **The hybrid is clearly better than either input on the primary metric:** +0.033 capped Recall@500 over BM25 and +0.059 over dense alone, with intervals well above zero. NDCG@10 (secondary) also gains, +0.037 over BM25.
+- **It is not better on every query.** On capped Recall@500 it is worse than BM25 on 25% of queries and worse than dense alone on 17%. In `notebooks/05_hybrid_examples.ipynb`, over 465 queries with 50+ labels, the hybrid is more than 0.1 NDCG@10 below the better of its two inputs on 77 queries. The extreme case is "oriental vanity": BM25 0.000, dense 0.931, hybrid 0.000, because the rugs BM25 likes are also somewhere in dense's list while dense's vanities are far down BM25's.
+- **The larger dense model adds little once BM25 is in the mix:** +0.003 capped recall (within noise), against +0.017 when comparing the models alone. In Stage 2 the two models also reached almost the same share of relevant products together with BM25 (82.0% vs 81.6% per query).
+- **The shortlist size is not fixed yet.** The oracle ceiling is close to flat from about 200; recall still rises to 1000. That choice is for you.
+
