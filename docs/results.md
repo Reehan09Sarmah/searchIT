@@ -87,3 +87,23 @@ Reproduce: `uv run python scripts/tune_bm25.py` (about 35 seconds).
 
 ### What we do next
 Use these BM25 numbers as the line that later methods (embeddings, RRF) must beat. Failures that BM25 cannot fix with knobs (store name in the query, vague queries) are in `notebooks/02_bm25_examples.ipynb`.
+
+## BM25 shortlist size (Recall@k)
+
+How much of what exists is in the top `k`? BM25 with `configs/bm25.yaml` settings (`k1 = 1.8`, `b = 0.45`, variant (b)),
+plain Recall@k averaged over the 5 test folds (mean ± std across folds). "Exact + Partial" counts every relevant product;
+"Exact only" counts just the best ones (queries with no Exact product are skipped for that column).
+
+| k | Recall@k, Exact + Partial | Recall@k, Exact only |
+|---|---|---|
+| 50 | 0.248 ± 0.023 | 0.531 ± 0.036 |
+| 100 | 0.386 ± 0.019 | 0.660 ± 0.034 |
+| 200 | 0.542 ± 0.023 | 0.774 ± 0.038 |
+| 300 | 0.628 ± 0.020 | 0.818 ± 0.030 |
+| 500 | 0.723 ± 0.021 | 0.860 ± 0.032 |
+| 1000 | 0.835 ± 0.021 | 0.909 ± 0.031 |
+
+**Where it flattens:** Exact-only recall bends around k = 200 to 300 (0.77 to 0.82) and then adds only about 2 points per extra 100 products (about 1 point beyond 500); Exact + Partial has no clear plateau and still rises at 1000 (0.84), because a typical query has about 170 relevant products.
+
+Plot and the gain-per-extra-100 table: `notebooks/04_shortlist_size.ipynb`. We repeat this for the hybrid list in Stage 3 before fixing the shortlist size.
+

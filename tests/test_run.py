@@ -42,3 +42,28 @@ def test_per_query_scores_returns_each_query():
     scores = per_query_scores(oracle, QUERIES, GAINS, [0, 1], 500, 10)
     assert set(scores["ndcg"]) == {0, 1}
     assert scores["ndcg"][0] == approx(1.0)
+
+
+def test_recall_curve_oracle_and_monotone():
+    from searchit.eval.run import recall_curve
+
+    curve = recall_curve(oracle, QUERIES, GAINS, FOLDS, [1, 2, 5])
+    means = [curve[k]["mean"] for k in (1, 2, 5)]
+    assert means == sorted(means)
+    assert curve[5]["mean"] == approx(1.0)
+    assert curve[1]["mean"] == approx(0.5)
+    assert len(curve[1]["folds"]) == 5
+
+
+def test_recall_curve_exact_only_skips_queries_without_exact():
+    from searchit.eval.run import recall_curve
+
+    gains = {**GAINS, 5: {51: 1, 52: 0}}
+    curve = recall_curve(oracle_with(gains), QUERIES, gains, FOLDS, [1], min_gain=2)
+    assert curve[1]["mean"] == approx(1.0)
+
+
+def test_recall_curve_empty_ranking_is_zero():
+    from searchit.eval.run import recall_curve
+
+    assert recall_curve(lambda text: [], QUERIES, GAINS, FOLDS, [3])[3]["mean"] == 0.0

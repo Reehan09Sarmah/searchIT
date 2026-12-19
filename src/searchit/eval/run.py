@@ -39,3 +39,25 @@ def evaluate(rank_fn, queries, gains_by_query, folds, k_recall=500, k_ndcg=10):
         }
         for name in per_fold[0]
     }
+
+
+def recall_curve(rank_fn, queries, gains_by_query, folds, ks, min_gain=1):
+    rankings = {}
+    per_fold = []
+    for _, test in folds:
+        row = {k: [] for k in ks}
+        for qid in test:
+            if qid not in rankings:
+                rankings[qid] = rank_fn(queries[qid])
+            relevant = relevant_ids(gains_by_query[qid], min_gain)
+            for k in ks:
+                row[k].append(recall_at_k(rankings[qid], relevant, k))
+        per_fold.append({k: mean_skipping_none(v) for k, v in row.items()})
+    return {
+        k: {
+            "mean": float(np.mean([f[k] for f in per_fold])),
+            "std": float(np.std([f[k] for f in per_fold])),
+            "folds": [f[k] for f in per_fold],
+        }
+        for k in ks
+    }
