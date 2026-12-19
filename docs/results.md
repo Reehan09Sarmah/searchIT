@@ -124,6 +124,8 @@ Take BM25's top `k`, sort it by the true labels (best first), and compute NDCG@1
 
 **Where it flattens:** the ceiling flattens around k = 100 to 200 (0.94 to 0.96); beyond 200 it adds about one point or less up to 1000, so a re-ranker gains little from products ranked past about 200.
 
+**Caveat:** deeper ranks contain more unjudged products, which count as 0 here, so the ceiling past about 200 is probably underestimated: some unjudged products may in fact be relevant. The flattening is therefore partly a property of the labels, not only of the search.
+
 ## Dense retrieval (Stage 2)
 
 Setup: product text as in `docs/learn/dense.md` (name, class, category path, selected feature values, description cut to 100 words), max length 256 tokens, normalised vectors, exact FAISS `IndexFlatIP`, top 500, no fine-tuning.
@@ -200,10 +202,19 @@ With bge-base the pair reaches 82.0% of the relevant products per query (bge-sma
 
 ### What it means
 - **A draw on average, but not the same queries.** NDCG@10 is 0.739 vs 0.731, a difference well inside the noise (the interval includes zero). Dense is better on 37% of queries and worse on 39%.
-- **Dense is worse at recall.** It finds fewer relevant products in its top 500 (capped recall 0.764 vs 0.789; per query it is worse on 60% of queries and the interval excludes zero). Note this is the metric that matters for a shortlist.
+- **Dense is worse at recall.** It finds fewer relevant products in its top 500 (capped recall 0.764 vs 0.789; per query it is worse on 60% of queries and the interval excludes zero). This alone does not decide the shortlist: the shortlist will be the hybrid (BM25 + dense), so what matters is what the two find together (the union below, 81.6% per query for bge-small), and its size is chosen by oracle NDCG@10 on the hybrid list in Stage 3.
 - **They find different products, so they complement each other.** Per query, BM25 alone reaches 72.3% of the relevant products and dense alone 69.7%, but together they reach **81.6%** (91.6% for Exact only). About 9% of the relevant products are found only by dense and about 12% only by BM25. This is the reason to combine them (RRF, Stage 3).
-- **Dense fixes BM25's worst failures** (store name, vague queries) and **loses on brand and model names and exact attributes**; examples are in `notebooks/03_dense_examples.ipynb`.
-- **The prefix helps.** Turning the query prefix on is better on every metric (NDCG@10 +0.016, capped recall +0.010), consistent with the model card.
+- **Dense fixed the store-name failure and only partly the vague-query one.** For "wayfair coffee table" it returns coffee tables instead of store-brand items. For "oriental vanity" it got the product type but not the style (see the note below). It **loses on brand and model names and exact attributes**; examples are in `notebooks/03_dense_examples.ipynb`.
+- **The prefix helps bge-small clearly, and bge-base only slightly.** Paired bootstrap 95% interval, per query, prefix on minus off:
+
+| model | metric | mean diff | 95% CI | improved | worse | same |
+|---|---|---|---|---|---|---|
+| bge-small | capped Recall@500 | +0.0107 | [+0.0064, +0.0151] | 52.2% | 28.6% | 19.2% |
+| bge-small | NDCG@10 | +0.0157 | [+0.0062, +0.0255] | 38.8% | 29.6% | 31.5% |
+| bge-base | capped Recall@500 | +0.0021 | [-0.0039, +0.0077] | 44.1% | 36.3% | 19.6% |
+| bge-base | NDCG@10 | +0.0107 | [+0.0011, +0.0205] | 37.6% | 34.0% | 28.4% |
+
+  For bge-small both intervals are above zero. For bge-base the recall gap is +0.002 and its interval includes zero (no evidence of a difference); NDCG@10 is above zero but only just (lower end +0.001). The prefix stays on because it was chosen on the training queries in every fold and never hurts on average, but for bge-base it is a small effect.
 - **Caveat on fairness:** unjudged products count as misses. Dense returns somewhat more of them than BM25 (16.8% of its top 10 vs 12.8%; 61% of its top 500 vs 51%), so its scores are probably under-counted a little more than BM25's. The net effect is unknown.
 - **bge-base:** see the comparison above. Clearly better than bge-small on recall, not clearly better on NDCG@10, and about the same as BM25 within noise.
 
