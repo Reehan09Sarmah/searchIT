@@ -124,3 +124,59 @@ Take BM25's top `k`, sort it by the true labels (best first), and compute NDCG@1
 
 **Where it flattens:** the ceiling flattens around k = 100 to 200 (0.94 to 0.96); beyond 200 it adds about one point or less up to 1000, so a re-ranker gains little from products ranked past about 200.
 
+## Dense retrieval (Stage 2)
+
+Setup: product text as in `docs/learn/dense.md` (name, class, category path, selected feature values, description cut to 100 words), max length 256 tokens, normalised vectors, exact FAISS `IndexFlatIP`, top 500, no fine-tuning.
+Same 5 folds (seed 0), same metrics, relevant = Exact or Partial. BM25 uses the `configs/bm25.yaml` settings (`k1 = 1.8`, `b = 0.45`, variant (b)).
+The query prefix (on or off) is chosen per fold using only the training queries (by NDCG@10), then scored on the test queries; it chose **on** in all 5 folds.
+
+| system | capped Recall@500 | Recall@500 | NDCG@10 |
+|---|---|---|---|
+| BM25 (`configs/bm25.yaml`) | 0.789 ± 0.017 | 0.723 ± 0.021 | 0.731 ± 0.035 |
+| bge-small-en-v1.5, query prefix on | 0.764 ± 0.026 | 0.697 ± 0.034 | 0.739 ± 0.025 |
+| bge-small-en-v1.5, query prefix off | 0.754 ± 0.025 | 0.687 ± 0.033 | 0.723 ± 0.021 |
+| **bge-small-en-v1.5, prefix chosen on train folds (= on)** | 0.764 ± 0.026 | 0.697 ± 0.034 | 0.739 ± 0.025 |
+| bge-base-en-v1.5 (768 numbers) | pending: encode on Colab (`notebooks/colab_encode_products.ipynb`), copy the file to `data/embeddings/`, run `scripts/run_dense.py` | | |
+
+Reproduce: `uv run python scripts/encode_products.py BAAI/bge-small-en-v1.5` then `uv run python scripts/run_dense.py`.
+
+### Encoding time and size
+| model | device | time to encode 42,994 products | file |
+|---|---|---|---|
+| bge-small-en-v1.5 | laptop CPU (Intel, torch CPU build) | **2,076 s (34.6 min)**, plus 80 s to load the model | 66 MB |
+| bge-base-en-v1.5 | laptop CPU, projected from a 200-product test (54 s) | about 3.2 hours, so it goes to Colab | about 132 MB |
+| bge-base-en-v1.5 | Colab GPU | pending (the notebook records it) | |
+
+Token lengths (bge-small tokenizer, full catalog): mean 105 tokens, 95th percentile 163, **99.98% of the texts fit within 256 tokens** (7 products are cut).
+Searching one query (encoding the query plus the exact search) takes about 48 ms on the laptop CPU with the prefix.
+The description-length sweep (0 / 50 / 100 / 200 words) has not been run; every value needs a full re-encoding of about 35 minutes for bge-small.
+
+### Paired comparison, dense (prefix on) minus BM25
+Per query, over 479 scorable queries, paired bootstrap 95% interval.
+
+| metric | mean diff | 95% CI | improved | worse | same |
+|---|---|---|---|---|---|
+| capped Recall@500 | -0.0252 | [-0.0409, -0.0087] | 31.5% | 60.3% | 8.1% |
+| NDCG@10 | +0.0082 | [-0.0109, +0.0277] | 36.7% | 38.6% | 24.6% |
+
+### Overlap: who finds the relevant products in their top 500
+For every relevant product (a = dense, b = BM25), is it in dense's top 500, BM25's, both, or neither?
+
+| relevant | dense only | both | BM25 only | neither |
+|---|---|---|---|---|
+| Exact + Partial, all products pooled | 18,617 (10.9%) | 64,356 (37.6%) | 22,808 (13.3%) | 65,373 (38.2%) |
+| Exact + Partial, average per query | 9.3% | 60.4% | 11.9% | 18.4% |
+| Exact only, all products pooled | 2,117 (8.3%) | 16,851 (66.1%) | 2,571 (10.1%) | 3,940 (15.5%) |
+| Exact only, average per query | 5.6% | 79.0% | 7.0% | 8.4% |
+
+(The pooled rows are dominated by queries with thousands of relevant products; the per-query rows count every query once.)
+
+### What it means
+- **A draw on average, but not the same queries.** NDCG@10 is 0.739 vs 0.731, a difference well inside the noise (the interval includes zero). Dense is better on 37% of queries and worse on 39%.
+- **Dense is worse at recall.** It finds fewer relevant products in its top 500 (capped recall 0.764 vs 0.789; per query it is worse on 60% of queries and the interval excludes zero). Note this is the metric that matters for a shortlist.
+- **They find different products, so they complement each other.** Per query, BM25 alone reaches 72.3% of the relevant products and dense alone 69.7%, but together they reach **81.6%** (91.6% for Exact only). About 9% of the relevant products are found only by dense and about 12% only by BM25. This is the reason to combine them (RRF, Stage 3).
+- **Dense fixes BM25's worst failures** (store name, vague queries) and **loses on brand and model names and exact attributes**; examples are in `notebooks/03_dense_examples.ipynb`.
+- **The prefix helps.** Turning the query prefix on is better on every metric (NDCG@10 +0.016, capped recall +0.010), consistent with the model card.
+- **Caveat on fairness:** unjudged products count as misses. Dense returns somewhat more of them than BM25 (16.8% of its top 10 vs 12.8%; 61% of its top 500 vs 51%), so its scores are probably under-counted a little more than BM25's. The net effect is unknown.
+- **bge-base:** not evaluated yet (waiting for the Colab encoding).
+

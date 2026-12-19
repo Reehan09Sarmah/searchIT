@@ -13,4 +13,5 @@
 | Dense max sequence length | Fixed at 256 tokens (not a knob). | A sample of 500 products had mean 105 tokens and p95 163; the full-catalog share within 256 is recorded in `docs/results.md`. A longer limit would mainly slow encoding. |
 | Dense models | `bge-small-en-v1.5` (laptop CPU) and `bge-base-en-v1.5` (Colab GPU), same text recipe, no fine-tuning. | Laptop projections: small about 39 minutes, base about 3.2 hours, so base is encoded on Colab with `notebooks/colab_encode_products.ipynb`. |
 | Description-length sweep (0/50/100/200) | Not run until the encoding time of one full encoding has been reported. | Each value re-encodes all products. |
+| Dense query prefix | On (`configs/dense.yaml`: `query_prefix: true`). | Chosen on the training queries of every fold (5 of 5); it improves all three metrics for bge-small. |
 
