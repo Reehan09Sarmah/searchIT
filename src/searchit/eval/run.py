@@ -61,3 +61,26 @@ def recall_curve(rank_fn, queries, gains_by_query, folds, ks, min_gain=1):
         }
         for k in ks
     }
+
+
+def oracle_ndcg_curve(rank_fn, queries, gains_by_query, folds, ks, k_ndcg=10):
+    rankings = {}
+    per_fold = []
+    for _, test in folds:
+        row = {k: [] for k in ks}
+        for qid in test:
+            if qid not in rankings:
+                rankings[qid] = rank_fn(queries[qid])
+            gains = gains_by_query[qid]
+            for k in ks:
+                best_first = sorted(rankings[qid][:k], key=lambda pid: -gains.get(pid, 0))
+                row[k].append(ndcg_at_k(best_first, gains, k_ndcg))
+        per_fold.append({k: mean_skipping_none(v) for k, v in row.items()})
+    return {
+        k: {
+            "mean": float(np.mean([f[k] for f in per_fold])),
+            "std": float(np.std([f[k] for f in per_fold])),
+            "folds": [f[k] for f in per_fold],
+        }
+        for k in ks
+    }

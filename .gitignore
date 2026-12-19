@@ -9,3 +9,5 @@ dist/
 .ipynb_checkpoints/
 data/
 .env
+
+.cache/

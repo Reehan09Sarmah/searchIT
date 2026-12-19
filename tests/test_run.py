@@ -67,3 +67,22 @@ def test_recall_curve_empty_ranking_is_zero():
     from searchit.eval.run import recall_curve
 
     assert recall_curve(lambda text: [], QUERIES, GAINS, FOLDS, [3])[3]["mean"] == 0.0
+
+
+def test_oracle_ndcg_curve_grows_with_shortlist():
+    from searchit.eval.run import oracle_ndcg_curve
+
+    gains = {0: {**{100 + i: 0 for i in range(12)}, 200: 2, 201: 2}}
+    ranking = [100 + i for i in range(12)] + [200, 201]
+    curve = oracle_ndcg_curve(lambda text: ranking, {0: "x"}, gains, [([], [0])], [10, 20])
+    assert curve[10]["mean"] == 0.0
+    assert curve[20]["mean"] == approx(1.0)
+
+
+def test_oracle_ndcg_ignores_order_within_shortlist():
+    from searchit.eval.run import oracle_ndcg_curve
+
+    gains = {0: {1: 2, 2: 1, 3: 0}}
+    for ranking in ([3, 2, 1], [1, 2, 3]):
+        curve = oracle_ndcg_curve(lambda text, r=ranking: r, {0: "x"}, gains, [([], [0])], [3])
+        assert curve[3]["mean"] == approx(1.0)

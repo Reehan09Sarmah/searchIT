@@ -107,3 +107,20 @@ plain Recall@k averaged over the 5 test folds (mean ± std across folds). "Exact
 
 Plot and the gain-per-extra-100 table: `notebooks/04_shortlist_size.ipynb`. We repeat this for the hybrid list in Stage 3 before fixing the shortlist size.
 
+### Ceiling for a perfect ranker (oracle NDCG@10)
+Take BM25's top `k`, sort it by the true labels (best first), and compute NDCG@10. This is the best a re-ranker could do from a shortlist of that size
+(unjudged products count as 0). For comparison, BM25's own ordering scores NDCG@10 of about 0.73.
+
+| k | oracle NDCG@10 |
+|---|---|
+| 10 | 0.777 ± 0.034 |
+| 20 | 0.864 ± 0.034 |
+| 50 | 0.919 ± 0.021 |
+| 100 | 0.942 ± 0.015 |
+| 200 | 0.958 ± 0.010 |
+| 300 | 0.962 ± 0.010 |
+| 500 | 0.968 ± 0.010 |
+| 1000 | 0.979 ± 0.006 |
+
+**Where it flattens:** the ceiling flattens around k = 100 to 200 (0.94 to 0.96); beyond 200 it adds about one point or less up to 1000, so a re-ranker gains little from products ranked past about 200.
+
