@@ -107,22 +107,23 @@ BM25 drops products with a zero score, so for a few queries its list can be shor
 | **dense model** | `bge-small` or `bge-base` as the dense input. | both | see the decision rule below |
 
 20 combinations of k and weight, cheap: the input lists are computed once and only the fusion is repeated.
-**Choosing without cheating:** as before, k and weight are picked per fold using that fold's training queries only (by NDCG@10), then scored on the held-out test queries.
+**Choosing without cheating:** as before, k and weight are picked per fold using that fold's training queries only (by **capped Recall@500**), then scored on the held-out test queries.
 
 ## How we will measure it
 Same setup as BM25 and dense, so numbers are comparable:
 - **5 folds, split by query**, same folds (seed 0). Relevant = Exact or Partial.
-- **Hybrid quality:** capped Recall@500, Recall@500 and NDCG@10, mean ± std over the folds, as a new row next to BM25 and dense.
+- **Hybrid quality:** capped Recall@500 (the **primary** metric, used for every decision), plus Recall@500 and NDCG@10 as secondary, mean ± std over the folds, as a new row next to BM25 and dense.
 - **Paired against both inputs.** Hybrid minus BM25, and hybrid minus dense, per query: mean difference, % of queries improved / worse / same, and a paired bootstrap 95% interval (10,000 resamples).
   This is the real test. A hybrid worse than its better input would mean the fusion is wasting information.
 - **Both dense models.** Run the hybrid with `bge-small` and with `bge-base`, and compare the two hybrids with the same paired method.
-  **Decision rule (fixed before seeing the results):** we keep `bge-base` as the dense half only if its paired interval against the `bge-small` hybrid is **above zero**; otherwise `bge-small` stays, as the cheaper model (half the storage, about 2.4 times faster to encode a query).
+  **Decision rule (fixed before seeing the results, recorded in `docs/decisions.md`):** we keep `bge-base` as the dense half only if the paired 95% interval of the **capped Recall@500** difference against the `bge-small` hybrid is **above zero** and the **mean gain is at least 0.01**; otherwise `bge-small` stays, as the cheaper model (half the storage, about 2.4 times faster to encode a query).
 - **Shortlist size check, repeated for the hybrid list** (we said we would do it before fixing the shortlist size):
   - Recall@k and Exact-only Recall@k for k = 50, 100, 200, 300, 500, 1000, plotted and tabled as for BM25.
   - **Oracle NDCG@10**: sort the hybrid's top k by the true labels (best first) and compute NDCG@10, for k = 10, 20, 50, 100, 200, 300, 500, 1000. This is the ceiling for a perfect re-ranker, with one line on where it flattens.
   - Caveat to repeat: deeper ranks hold more unjudged products (counted as 0), so the ceiling at depth is probably underestimated.
 - **Housekeeping:** results go to `docs/results.md`, choices to `docs/decisions.md`, and the winning settings to `configs/hybrid.yaml`.
 
-## Open decision for you
-The rule above says "interval above zero" but not **on which metric**. The two dense models already disagree here: in Stage 2, bge-base beat bge-small on capped Recall@500 (interval above zero) but not on NDCG@10 (interval includes zero).
-My proposal is **capped Recall@500 of the hybrid list**, because the hybrid is a shortlist for a re-ranker and recall is what a shortlist is for; NDCG@10 is reported next to it. Say if you want NDCG@10, or both, instead.
+## Decided by you (before building)
+- The primary metric for the hybrid is **capped Recall@500**, because it is a shortlist for the ranker. k and the dense weight are tuned on it, per fold, on training queries.
+- The `bge-base` rule uses it too, with the extra floor of a mean gain of at least 0.01.
+- NDCG@10 and oracle NDCG@10 are secondary: reported, never used to decide.
