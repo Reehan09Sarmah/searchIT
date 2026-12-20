@@ -86,7 +86,9 @@ class DenseRetriever:
     def __init__(self, model, index, query_prefix):
         self.model, self.index, self.query_prefix = model, index, query_prefix
 
-    def search(self, query, k=500):
+    def encode_query(self, query):
         text = QUERY_PREFIX + query if self.query_prefix else query
-        vector = self.model.encode(text, normalize_embeddings=True)
-        return self.index.search(vector, k)
+        return self.model.encode(text, normalize_embeddings=True)
+
+    def search(self, query, k=500):
+        return self.index.search(self.encode_query(query), k)
