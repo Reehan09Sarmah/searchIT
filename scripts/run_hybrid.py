@@ -24,6 +24,7 @@ GRID = [(60, 1.0)] + [(k, w) for k in (10, 30, 60, 100) for w in (0.5, 0.75, 1.0
 RECALL_KS = [50, 100, 200, 300, 500, 1000]
 ORACLE_KS = [10, 20, 50, 100, 200, 300, 500, 1000]
 KEEP_FLOOR = 0.01
+SHORTLIST_TOLERANCE = 0.01
 
 
 def mean_std(scores, folds, metric):
@@ -49,9 +50,9 @@ def paired_row(label, a, b):
     return out
 
 
-def tune_hybrid(bm25_rank, dense_rank, query_text, gains, ids, folds):
+def tune_hybrid(bm25_rank, dense_rank, query_text, gains, ids, folds, grid=GRID):
     table, fused = {}, {}
-    for k, weight in GRID:
+    for k, weight in grid:
         fused[(k, weight)] = {q: fuse(bm25_rank[q], dense_rank[q], k, weight, DEPTH) for q in ids}
         table[(k, weight)] = score_all(fused[(k, weight)], query_text, gains, ids)
     chosen = [best_config(table, train, "capped_recall") for train, _ in folds]
@@ -61,7 +62,7 @@ def tune_hybrid(bm25_rank, dense_rank, query_text, gains, ids, folds):
         for metric in METRICS:
             tuned[metric].update({q: table[config][metric][q] for q in test})
         tuned_rank.update({q: fused[config][q] for q in test})
-    return tuned, tuned_rank, chosen, best_config(table, ids, "capped_recall")
+    return tuned, tuned_rank, chosen, best_config(table, ids, "capped_recall"), table
 
 
 def curve_tables(label, rankings, query_text, gains, folds):
@@ -78,6 +79,11 @@ def curve_tables(label, rankings, query_text, gains, folds):
     print("| k | oracle NDCG@10 |\n|---|---|")
     for k in ORACLE_KS:
         print(f"| {k} | {oracle[k]['mean']:.3f} ± {oracle[k]['std']:.3f} |")
+    return {k: oracle[k]["mean"] for k in ORACLE_KS}
+
+
+def shortlist_size(oracle, tolerance=SHORTLIST_TOLERANCE):
+    return min(k for k in oracle if oracle[1000] - oracle[k] <= tolerance)
 
 
 def main():
@@ -101,7 +107,7 @@ def main():
                                    DenseIndex(stored_ids, vectors), dense_config["query_prefix"])
         dense_rank = {q: retriever.search(query_text[q], DEPTH) for q in ids}
         dense_scores = score_all(dense_rank, query_text, gains, ids)
-        tuned, tuned_rank, chosen, overall = tune_hybrid(bm25_rank, dense_rank, query_text, gains, ids, folds)
+        tuned, tuned_rank, chosen, overall, _ = tune_hybrid(bm25_rank, dense_rank, query_text, gains, ids, folds)
         print(row(f"{short} alone (prefix on)", dense_scores, folds))
         print(row(f"**hybrid, BM25 + {short}**", tuned, folds))
         results[short] = (tuned, tuned_rank)
@@ -120,9 +126,13 @@ def main():
     print(f"\nrule: keep bge-base only if CI low > 0 and mean gain >= {KEEP_FLOOR}: "
           f"CI low {r['ci_low']:+.4f}, mean {r['mean_diff']:+.4f} -> {'KEEP bge-base' if keep else 'USE bge-small'}")
     for short, (_, tuned_rank) in results.items():
-        curve_tables(f"hybrid with {short}", tuned_rank, query_text, gains, folds)
+        oracle = curve_tables(f"hybrid with {short}", tuned_rank, query_text, gains, folds)
+        gaps = ", ".join(f"{k}: {oracle[1000] - oracle[k]:.4f}" for k in ORACLE_KS)
+        print(f"\nshortlist rule ({short}): oracle at 1000 = {oracle[1000]:.4f}; gap to 1000 by k: {gaps}"
+              f" -> smallest k within {SHORTLIST_TOLERANCE}: {shortlist_size(oracle)}")
     print()
     print("\n".join(notes))
 
 
-main()
+if __name__ == "__main__":
+    main()

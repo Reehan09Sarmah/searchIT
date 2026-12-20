@@ -278,5 +278,47 @@ Caveat as before: deeper ranks hold more unjudged products (counted as 0), so th
 - **The hybrid is clearly better than either input on the primary metric:** +0.033 capped Recall@500 over BM25 and +0.059 over dense alone, with intervals well above zero. NDCG@10 (secondary) also gains, +0.037 over BM25.
 - **It is not better on every query.** On capped Recall@500 it is worse than BM25 on 25% of queries and worse than dense alone on 17%. In `notebooks/05_hybrid_examples.ipynb`, over 465 queries with 50+ labels, the hybrid is more than 0.1 NDCG@10 below the better of its two inputs on 77 queries. The extreme case is "oriental vanity": BM25 0.000, dense 0.931, hybrid 0.000, because the rugs BM25 likes are also somewhere in dense's list while dense's vanities are far down BM25's.
 - **The larger dense model adds little once BM25 is in the mix:** +0.003 capped recall (within noise), against +0.017 when comparing the models alone. In Stage 2 the two models also reached almost the same share of relevant products together with BM25 (82.0% vs 81.6% per query).
-- **The shortlist size is not fixed yet.** The oracle ceiling is close to flat from about 200; recall still rises to 1000. That choice is for you.
+- **Shortlist size:** fixed by the rule below (500).
+
+### Shortlist size by the pre-registered rule
+Rule (in `docs/decisions.md` before it was applied): the smallest k whose hybrid oracle NDCG@10 is within 0.01 of the oracle at k = 1000, on the grid k = 10, 20, 50, 100, 200, 300, 500, 1000.
+Oracle at k = 1000: 0.9843 (bge-small hybrid, `configs/hybrid.yaml` settings).
+
+| k | 10 | 20 | 50 | 100 | 200 | 300 | 500 | 1000 |
+|---|---|---|---|---|---|---|---|---|
+| gap to k = 1000 | 0.178 | 0.100 | 0.050 | 0.030 | 0.018 | **0.0135** | **0.0054** | 0 |
+
+**Shortlist size = 500**: 300 is still 0.0135 below the k = 1000 ceiling (outside the 0.01 tolerance), 500 is 0.0054 below (inside). The bge-base hybrid gives the same answer (gap 0.014 at 300, 0.008 at 500).
+The rule only looks at the grid above; a size between 300 and 500 was not evaluated. The ceiling at depth is probably underestimated (unjudged products count as 0).
+
+### Post-hoc, not pre-registered: RRF k = 150, 200, 300
+Added after seeing the results above, because the best k was the largest in the pre-registered grid (100) in every fold. The grid is extended to k in {10, 30, 60, 100, 150, 200, 300} x the same five dense weights, tuned per fold by capped Recall@500 as before (bge-small hybrid; `scripts/run_hybrid_posthoc.py`). This is a lead, not a clean test. It changes no decision and not `configs/hybrid.yaml`.
+
+| system | capped Recall@500 | Recall@500 | NDCG@10 |
+|---|---|---|---|
+| BM25 | 0.789 ± 0.017 | 0.723 ± 0.021 | 0.731 ± 0.035 |
+| hybrid, pre-registered grid (k up to 100) | 0.823 ± 0.017 | 0.755 ± 0.025 | 0.768 ± 0.038 |
+| hybrid, extended grid (k up to 300), post-hoc | 0.824 ± 0.017 | 0.756 ± 0.025 | 0.767 ± 0.039 |
+
+- **Paired, extended minus pre-registered:** capped Recall@500 +0.0009, 95% interval [-0.0007, +0.0025] (better on 28.6% of queries, worse on 23.4%, same on 48.0%); NDCG@10 -0.0011, [-0.0031, +0.0008]. No evidence that a larger k helps.
+- **The surface is flat.** With dense weight 0.75, the mean capped Recall@500 over all queries goes 0.8215 (k = 10), 0.8223 (60), 0.8228 (100), 0.8230 (150), 0.8233 (200), 0.8238 (300): a rise of 0.002 over the whole range. Weight matters more (0.75 is best; 2.0 is about 0.01 lower), but not much.
+- The extended grid picks k = 300 in all 5 folds, again the edge of the grid, but the gain is far inside the noise. The shortlist rule on the post-hoc hybrid also gives 500 (oracle 0.971 at 300, 0.978 at 500, 0.984 at 1000).
+
+### Can the ranker fix "oriental vanity"? Relevant products inside the hybrid shortlist
+The query has 1,148 labeled products: **0 Exact, 757 Partial**, 391 Irrelevant; 753 of the 757 relevant products have "vanity" in their name. Count of relevant products (in brackets: with "vanity" in the name) inside the top k of each list, hybrid with `configs/hybrid.yaml` (`scripts/check_query_shortlist.py`):
+
+| k | BM25 | dense | hybrid | oracle NDCG@10 of the hybrid top k |
+|---|---|---|---|---|
+| 10 | 0 (0) | 9 (9) | 0 (0) | 0.000 |
+| 50 | 2 (0) | 44 (44) | 12 (10) | 1.000 |
+| 100 | 2 (0) | 82 (82) | 27 (25) | 1.000 |
+| 200 | 5 (1) | 156 (156) | 73 (71) | 1.000 |
+| 300 | 45 (41) | 222 (222) | 115 (112) | 1.000 |
+| 500 | 164 (160) | 348 (348) | **230 (226)** | 1.000 |
+| 1000 | 568 (564) | 584 (583) | 570 (566) | 1.000 |
+
+- **Yes, a good ranker could fix it.** The hybrid's top 500 holds 230 of the 757 relevant products (30%), and a perfect ranker already reaches NDCG@10 = 1.000 from k = 50 on, because 12 relevant products are there and no Exact products exist to compete with (all relevant are Partial, which is why an all-Partial top 10 scores 1.000).
+- **What the ranker must do:** pick vanities out of a 500-product list where the other 270 (not relevant, or unjudged) are mostly oriental rugs, going by what BM25 pushed up. The oracle shows the products are there, not that a real ranker can find them.
+- **For this query the hybrid shortlist is worse than dense's own:** 230 relevant in its top 500 against 348 for dense alone (BM25: 164). The hybrid pulled rugs in from BM25's list and pushed vanities out; at k = 1000 the three are about equal (570, 584, 568).
+- The first relevant product enters the hybrid list somewhere between ranks 11 and 50.
 
