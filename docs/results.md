@@ -318,7 +318,7 @@ The query has 1,148 labeled products: **0 Exact, 757 Partial**, 391 Irrelevant; 
 | 1000 | 568 (564) | 584 (583) | 570 (566) | 1.000 |
 
 - **Yes, a good ranker could fix it.** The hybrid's top 500 holds 230 of the 757 relevant products (30%), and a perfect ranker already reaches NDCG@10 = 1.000 from k = 50 on, because 12 relevant products are there and no Exact products exist to compete with (all relevant are Partial, which is why an all-Partial top 10 scores 1.000).
-- **What the ranker must do:** pick vanities out of a 500-product list where the other 270 (not relevant, or unjudged) are mostly oriental rugs, going by what BM25 pushed up. The oracle shows the products are there, not that a real ranker can find them.
+- **What the ranker must do:** pick vanities out of a 500-product list where the other 270 are not relevant or not judged (what they are was not inspected; the hybrid top 10 is all oriental rugs). The oracle shows the products are there, not that a real ranker can find them.
 - **For this query the hybrid shortlist is worse than dense's own:** 230 relevant in its top 500 against 348 for dense alone (BM25: 164). The hybrid pulled rugs in from BM25's list and pushed vanities out; at k = 1000 the three are about equal (570, 584, 568).
 - The first relevant product enters the hybrid list somewhere between ranks 11 and 50.
 
