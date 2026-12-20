@@ -322,3 +322,81 @@ The query has 1,148 labeled products: **0 Exact, 757 Partial**, 391 Irrelevant; 
 - **For this query the hybrid shortlist is worse than dense's own:** 230 relevant in its top 500 against 348 for dense alone (BM25: 164). The hybrid pulled rugs in from BM25's list and pushed vanities out; at k = 1000 the three are about equal (570, 584, 568).
 - The first relevant product enters the hybrid list somewhere between ranks 11 and 50.
 
+
+## Learning to rank, LambdaMART (Stage 5)
+
+Run: `uv run python scripts/train_ranker.py` (full run, run by the user in their own terminal; output in `data/ranker/`, gitignored). Rules and settings were recorded in `docs/decisions.md` before the first run. LightGBM `LGBMRanker`, objective `lambdarank`, **`label_gain = [0, 1, 2]`** (confirmed from the saved model parameters: `[0, 1, 2]`), 13 features, trained on the 240,000-row hybrid shortlist (480 queries x top 500 of the `configs/hybrid.yaml` hybrid). 5-fold split by query, 96 test queries per fold. Per fold: 20% of the training queries held back as validation, 12 settings x 2 variants, at most 500 trees, early stopping after 50 trees without improvement; no refit on the full training set. Variant A: unjudged = 0. Variant B: trained on judged rows only. Both are validated and scored on all 500 rows with unjudged = 0. The variant with the higher validation NDCG@10 is "the ranker" of that fold.
+
+### NDCG@10 (mean ± std over the 5 test folds)
+
+| system | NDCG@10 |
+|---|---|
+| RRF order (the hybrid) | 0.768 ± 0.038 |
+| BM25 score order | 0.731 ± 0.035 |
+| dense score order | 0.739 ± 0.025 |
+| ranker, variant A (unjudged = 0) | 0.789 ± 0.025 |
+| ranker, variant B (judged rows only) | 0.764 ± 0.029 |
+| **ranker, variant chosen on validation** | **0.789 ± 0.025** |
+
+Variant A had the higher validation NDCG@10 in all 5 folds (by 0.021 to 0.042), so the chosen ranker is variant A everywhere. Settings chosen (folds 1 to 5): learning rate 0.1 in all; leaves 15, 31, 7, 15, 31; minimum rows per leaf 100, 100, 20, 100, 100; best tree 87, 105, 122, 97, 31.
+
+### Paired comparisons (per query, all 480 queries, 10,000 bootstrap resamples, 95% interval; second minus first)
+
+| comparison | mean diff | 95% interval | improved | worse | same |
+|---|---|---|---|---|---|
+| ranker (chosen) minus RRF order | **+0.0215** | **[+0.0104, +0.0327]** | 36.7% | 24.6% | 38.6% |
+| variant A minus RRF order | +0.0215 | [+0.0104, +0.0327] | 36.7% | 24.6% | 38.6% |
+| variant B minus RRF order | -0.0041 | [-0.0137, +0.0053] | 23.6% | 24.2% | 52.2% |
+| variant B minus variant A | -0.0255 | [-0.0365, -0.0148] | 23.8% | 38.8% | 37.4% |
+| ranker (chosen) minus dense score order | +0.0507 | [+0.0368, +0.0645] | 49.1% | 20.5% | 30.5% |
+| ranker (chosen) minus BM25 score order | +0.0579 | [+0.0431, +0.0729] | 48.0% | 20.0% | 31.9% |
+
+### Decision by the pre-registered rule: ADOPT
+The interval's lower end (+0.0104) is above zero and the mean gain (+0.0215) is at least 0.01. The ranker replaces the RRF order. (The "chosen" and variant A rows are identical because A was chosen in every fold.)
+
+### What it means
+- **The gain is real but modest.** +0.02 NDCG@10 on average, and it is not uniform: better on 36.7% of queries, worse on 24.6%, equal on 38.6%. In notebook 06 the biggest losses are large (e.g. "desk for kids" 1.000 to 0.351); we did not investigate why.
+- **Variant B (judged rows only) does not beat the hybrid** (-0.0041, interval includes zero) and is clearly worse than A. B's early stopping picks tree 1 to 9 in every fold; its validation score falls while its training score stays high. A likely reason (not tested): B never sees an unjudged product, but 57% of the shortlist is unjudged and the metric counts those as 0.
+- **The metric counts unjudged products as 0 everywhere in this project.** Variant A is trained with the same convention. We did not test how much of the gain comes from learning to prefer products that tend to get judged; the labeled pool in WANDS came from earlier retrieval systems.
+- **Curves** (notebook 06, one line per fold): variant A's validation NDCG@10 rises over the first trees (tree 1 to stopping point: +0.014, +0.069, +0.034, +0.031, +0.016 in folds 1 to 5) and then goes flat or drifts down while training NDCG@10 keeps rising. The curves are LightGBM's own NDCG@10, which scores a query with no relevant product as 1.0 (our reported numbers skip such queries), so they show shape, not the same levels as the tables.
+- The shortlist config was picked on all queries (see `docs/decisions.md`), a mild leak that affects the RRF order and the ranker alike.
+
+### Feature importance (LightGBM gain, share of the total, mean over the 5 folds, chosen model)
+
+| feature | share |
+|---|---|
+| rrf_position | 0.638 |
+| rrf_score | 0.100 |
+| name_overlap | 0.090 |
+| dense_gap | 0.065 |
+| bm25_rel | 0.022 |
+| bm25_score | 0.021 |
+| dense_score | 0.016 |
+| dense_rank | 0.016 |
+| rating_count | 0.010 |
+| text_overlap | 0.008 |
+| bm25_rank | 0.006 |
+| phrase_in_name | 0.005 |
+| average_rating | 0.001 |
+
+### Ablation: retrain without one feature group (each fold's chosen variant and settings, not re-tuned)
+
+| group removed | NDCG@10 | change vs full ranker | 95% interval of the paired change |
+|---|---|---|---|
+| none (full ranker) | 0.789 | | |
+| BM25 (3 features) | 0.790 ± 0.026 | +0.0006 | [-0.0051, +0.0065] |
+| dense (3) | 0.779 ± 0.036 | **-0.0102** | [-0.0190, -0.0018] |
+| RRF (2) | 0.795 ± 0.026 | +0.0054 | [+0.0000, +0.0110] |
+| ratings (2) | 0.787 ± 0.026 | -0.0027 | [-0.0085, +0.0034] |
+| text overlap (3) | 0.767 ± 0.032 | **-0.0228** | [-0.0338, -0.0118] |
+
+- **Only two groups have a detectable effect:** text overlap (-0.0228) and dense (-0.0102). BM25 and ratings have intervals that include zero; the RRF interval touches zero from above (removing it did not hurt, and may help slightly).
+- **Importance and ablation disagree on RRF, on purpose:** `rrf_position` has 64% of the gain, yet removing the whole RRF group costs nothing. Our reading (not tested): the BM25 and dense rank features carry the same information, so the trees can use either. A feature can be heavily used and still replaceable.
+- Ratings are missing for 22% of products (NaN, not 0); removing them changes NDCG@10 by -0.0027, within noise.
+
+### "oriental vanity" after the ranker (notebook 06)
+- NDCG@10 **0.000 to 0.849**. Hybrid top 10: nine Irrelevant rugs and one not-judged product. Ranker top 10: eight vanities (Partial), one Irrelevant rug, one not-judged product. This query has no Exact products, so an all-Partial top 10 is the best possible.
+- **The vanities moved above the rugs.** Among the 226 relevant vanities and 212 rugs in the 500-product shortlist: share of (vanity, rug) pairs with the vanity ranked higher 0.311 to **0.946**; vanities in the top 100: 25 to 86; median vanity rank 301 to 135; median rug rank 188 to 386.
+- **Not fully fixed:** 140 of the 226 relevant vanities are still outside the top 100.
+- The query was in the test set of its fold, so the ranker never saw it in training. In this shortlist, products with "vanity" in the name have a median dense rank of about 155 and a median BM25 rank of about 565; for the rugs it is about 900 and 108. The result is consistent with the ranker leaning toward dense here; not tested.
+- One query shows that the mechanism can work, not how often. Over all 465 test queries with at least 50 labels, the ranker is better on 175, worse on 113 and about equal on 177; this query adds about 0.002 to the mean gain.
