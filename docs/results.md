@@ -355,7 +355,7 @@ Variant A had the higher validation NDCG@10 in all 5 folds (by 0.021 to 0.042), 
 The interval's lower end (+0.0104) is above zero and the mean gain (+0.0215) is at least 0.01. The ranker replaces the RRF order. (The "chosen" and variant A rows are identical because A was chosen in every fold.)
 
 ### What it means
-- **The gain is real but modest.** +0.02 NDCG@10 on average, and it is not uniform: better on 36.7% of queries, worse on 24.6%, equal on 38.6%. In notebook 06 the biggest losses are large (e.g. "desk for kids" 1.000 to 0.351); we did not investigate why.
+- **The gain is real but modest.** +0.02 NDCG@10 on average, and it is not uniform: better on 36.7% of queries, worse on 24.6%, equal on 38.6%. The biggest losses are large (e.g. "desk for kids" 1.000 to 0.351); see the loss analysis below.
 - **Variant B (judged rows only) does not beat the hybrid** (-0.0041, interval includes zero) and is clearly worse than A. B's early stopping picks tree 1 to 9 in every fold; its validation score falls while its training score stays high. A likely reason (not tested): B never sees an unjudged product, but 57% of the shortlist is unjudged and the metric counts those as 0.
 - **The metric counts unjudged products as 0 everywhere in this project.** Variant A is trained with the same convention. We did not test how much of the gain comes from learning to prefer products that tend to get judged; the labeled pool in WANDS came from earlier retrieval systems.
 - **Curves** (notebook 06, one line per fold): variant A's validation NDCG@10 rises over the first trees (tree 1 to stopping point: +0.014, +0.069, +0.034, +0.031, +0.016 in folds 1 to 5) and then goes flat or drifts down while training NDCG@10 keeps rising. The curves are LightGBM's own NDCG@10, which scores a query with no relevant product as 1.0 (our reported numbers skip such queries), so they show shape, not the same levels as the tables.
@@ -391,7 +391,7 @@ The interval's lower end (+0.0104) is above zero and the mean gain (+0.0215) is 
 | text overlap (3) | 0.767 ± 0.032 | **-0.0228** | [-0.0338, -0.0118] |
 
 - **Only two groups have a detectable effect:** text overlap (-0.0228) and dense (-0.0102). BM25 and ratings have intervals that include zero; the RRF interval touches zero from above (removing it did not hurt, and may help slightly).
-- **Importance and ablation disagree on RRF, on purpose:** `rrf_position` has 64% of the gain, yet removing the whole RRF group costs nothing. Our reading (not tested): the BM25 and dense rank features carry the same information, so the trees can use either. A feature can be heavily used and still replaceable.
+- **Importance versus ablation (why RRF has 64% of the gain but removing it costs nothing).** Gain importance counts how much the trees *use* a feature. The ablation counts how much information the model *loses* when a whole group is gone. `rrf_position` and `rrf_score` are computed from the BM25 rank and the dense rank (`searchit/features.py`), and those two ranks stay in the model when the RRF group is removed, so the trees can rebuild the same signal. The trees use RRF heavily because it is a convenient summary, not because it is unique. **The ablation is the measure of unique information:** it shows what a group adds that the others cannot supply. The same logic works the other way: removing the BM25 group costs nothing partly because the RRF features still carry BM25's rank; the dense group does cost (-0.0102), because RRF carries only a blend of it. Correlated groups hide each other, so "no drop" means *replaceable*, not *useless*. (That the trees actually rebuild RRF from the two ranks was not tested; the unchanged score is consistent with it.)
 - Ratings are missing for 22% of products (NaN, not 0); removing them changes NDCG@10 by -0.0027, within noise.
 
 ### "oriental vanity" after the ranker (notebook 06)
@@ -400,3 +400,17 @@ The interval's lower end (+0.0104) is above zero and the mean gain (+0.0215) is 
 - **Not fully fixed:** 140 of the 226 relevant vanities are still outside the top 100.
 - The query was in the test set of its fold, so the ranker never saw it in training. In this shortlist, products with "vanity" in the name have a median dense rank of about 155 and a median BM25 rank of about 565; for the rugs it is about 900 and 108. The result is consistent with the ranker leaning toward dense here; not tested.
 - One query shows that the mechanism can work, not how often. Over all 465 test queries with at least 50 labels, the ranker is better on 175, worse on 113 and about equal on 177; this query adds about 0.002 to the mean gain.
+
+### Loss analysis: the five queries where the ranker lost most (notebook 06, sections 11 and 12)
+Chosen by loss alone, out of all 479 queries that have a score (the same set as the adoption rule), so they show how the ranker fails, not how it usually behaves. For each query we compared the products that moved into the hybrid's top 10 with those that dropped out, and re-ran the ranker with one feature set to its median for that query to see which feature drove the move (a single-query diagnosis, not a measure of importance).
+
+| query | labels | hybrid | ranker | diagnosis |
+|---|---|---|---|---|
+| desk for kids | 1,385 | 1.000 | 0.351 | The ranker rewarded the literal word "for": five very long names containing "for" (not judged) have `name_overlap` 1.0 (1% of the shortlist), against 0.67 for the hybrid's ten Exact products. Median `name_overlap` restores 1.000. |
+| gold | 274 | 0.905 | 0.476 | Unexplained. All ten picks come from hybrid positions 273 to 363, outside dense's top 1000; 5 Exact, 5 not judged. Median `name_overlap` restores 1.000. Rows with `dense_rank` 1001 have a mean label of 0.15 (0.51 for the rest), so it is not a general learned rule. |
+| pictures to hang over fireplace | 3 | 0.765 | 0.370 | Mostly the metric: only 3 judged products (all Partial). Six unjudged products moved in (three of them ranked 1st, 2nd and 4th by dense), one judged product sank from rank 2 to 10. Median `dense_rank` recovers +0.301. |
+| palram harmony greenhouses | 122 | 0.915 | 0.587 | A real mistake: four judged-Irrelevant accessories (plant hangers, shelf kit, anchor kit, shelving) moved in from hybrid positions 11 to 18. Median `bm25_score` recovers +0.335. |
+| desk for kids tjat ate 10 year old | 41 | 0.934 | 0.633 | Four unjudged products replaced four Exact ones; no single feature explains it (best single-feature test: +0.158, `rrf_position`). |
+
+- **Three of the five (desk for kids, fireplace, the misspelled desk query) are mostly unjudged products displacing judged ones.** The metric counts them as 0, but they are unknown, not proven bad. One is a real error (greenhouses); one is unexplained (gold).
+- **Possible weakness in a feature, not acted on:** `name_overlap` counts stop words such as "for" (the tokenizer keeps them). Changing it now would mean choosing a feature after seeing the test losses; it would need a new pre-registered run.
