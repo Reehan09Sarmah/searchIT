@@ -28,7 +28,7 @@ v1 told the trees "the long name is the better match". v2 gives both the same sc
 
 ## What changes
 1. **`name_overlap`, `text_overlap`, `phrase_in_name`** drop English stop words (scikit-learn's `ENGLISH_STOP_WORDS`, 318 words) from the query *and* from the product text before comparing. For the phrase feature the stop words are removed from both sides first, so "full bed with trundle" is looked for as "full bed trundle" ("full" is itself a stop word in this list; see below).
-2. **New feature `query_length`**: the number of query words left after removing stop words. It is the same for all products of one query, so it can never reorder products by itself. It helps only in combination: `name_overlap = 1.0` means something different for a one-word query ("gold", where half the shortlist has it) than for a four-word query, and the trees can now tell.
+2. **New feature `query_length`**: the number of query words left after removing stop words. It is the same for all products of one query, so it can never reorder products by itself. It helps only in combination: `name_overlap = 1.0` means something different for a one-word query ("gold", where 36% of the shortlist has it) than for a four-word query, and the trees can now tell.
 3. BM25 still uses its own tokenizer (stop words kept), so the shortlist and every other feature are exactly as in v1. Only 3 features change and 1 is added (14 in total). The table can be updated without re-encoding anything.
 
 ## Why we do this, and the weakness
