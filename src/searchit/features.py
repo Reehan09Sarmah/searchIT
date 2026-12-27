@@ -23,6 +23,13 @@ FEATURE_GROUPS = {
 FEATURES = [name for group in FEATURE_GROUPS.values() for name in group]
 KEY_COLUMNS = ["query_id", "product_id", "label", "judged"]
 FEATURES_PATH = ROOT / "data" / "features" / "shortlist.csv"
+FEATURE_GROUPS_V2 = {**FEATURE_GROUPS, "overlap": [*FEATURE_GROUPS["overlap"], "query_length"]}
+FEATURES_V2 = [name for group in FEATURE_GROUPS_V2.values() for name in group]
+FEATURES_V2_PATH = ROOT / "data" / "features" / "shortlist_v2.csv"
+STOP_WORDS = frozenset([
+    "a", "an", "and", "the", "of", "for", "to", "in", "on",
+    "with", "at", "by", "from", "is", "are", "that", "or",
+])
 SHORTLIST = 500
 NOT_IN_LIST = 1001
 
@@ -42,6 +49,33 @@ def overlap_features(query_tokens, name_tokens, text_tokens):
         return 0.0, 0.0, 0.0
     phrase = " ".join(query_tokens) in " ".join(name_tokens)
     return len(wanted & set(name_tokens)) / len(wanted), len(wanted & text_tokens) / len(wanted), float(phrase)
+
+
+def content_words(tokens):
+    return [token for token in tokens if token not in STOP_WORDS]
+
+
+def overlap_features_v2(query_tokens, name_tokens, text_tokens):
+    return overlap_features(
+        content_words(query_tokens), content_words(name_tokens), set(text_tokens) - STOP_WORDS
+    )
+
+
+def add_v2_features(table, products, queries):
+    query_tokens = {q: tokenize(t) for q, t in zip(queries["query_id"], queries["query"], strict=True)}
+    wanted = products[products["product_id"].isin(table["product_id"])]
+    tokens = {
+        row["product_id"]: (tokenize(row["product_name"]), set(product_text(row, True)))
+        for _, row in wanted.iterrows()
+    }
+    overlaps = [
+        overlap_features_v2(query_tokens[q], *tokens[p])
+        for q, p in zip(table["query_id"], table["product_id"], strict=True)
+    ]
+    new = table.copy()
+    new[FEATURE_GROUPS["overlap"]] = overlaps
+    new["query_length"] = [len(content_words(query_tokens[q])) for q in table["query_id"]]
+    return new
 
 
 class FeatureBuilder:
