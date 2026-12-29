@@ -35,14 +35,15 @@ def parse_label(text):
     return GAIN.get(str(label).strip().lower())
 
 
+def _balanced(pool, sizes, seed):
+    return pd.concat(pool[pool["label"] == label].sample(size, random_state=seed) for label, size in sizes.items())
+
+
 def split_sample(pool, excluded, seed):
     pool = pool[~pool["query"].isin(excluded)].sort_values(["query_id", "product_id"])
-    practice, exam = [], []
-    for label, size in PRACTICE.items():
-        rows = pool[pool["label"] == label].sample(size + EXAM[label], random_state=seed)
-        practice.append(rows.iloc[:size])
-        exam.append(rows.iloc[size:])
-    return pd.concat(practice), pd.concat(exam)
+    practice = _balanced(pool, PRACTICE, seed)
+    exam = _balanced(pool[~pool["query_id"].isin(practice["query_id"])], EXAM, seed)
+    return practice, exam
 
 
 def _text(value, words=None):

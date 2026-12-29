@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import json
 
 import pandas as pd
@@ -27,6 +28,8 @@ def main():
     judge = [0 if label is None else label for label in parsed]
     human = key["label"].astype(int).tolist()
 
+    current = hashlib.sha256((ROOT / "configs" / "judge_prompt.txt").read_text(encoding="utf-8").encode()).hexdigest()[:12]
+    print(f"configs/judge_prompt.txt is version {current}")
     print(f"prompt version {version}; unreadable answers: {parsed.count(None)} (counted as Irrelevant)")
     print(f"linear weighted kappa: {linear_weighted_kappa(human, judge):.3f}   (the 0.6 bar applies to the exam, not here)")
     print(f"same answer: {sum(h == j for h, j in zip(human, judge, strict=True))} of {len(human)}")

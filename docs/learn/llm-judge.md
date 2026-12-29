@@ -60,7 +60,7 @@ Before believing the judge, we test it on pairs where we already have the human 
 - **100 of them (practice):** adjust the prompt, and choose between Qwen and the backup.
 - **200 of them (exam):** the chosen judge, with a frozen prompt, is run on them **once**.
 
-Colab gets a plain list of which ids to judge in practice. It holds no labels.
+Colab gets a plain list of which ids to judge in practice. It holds no labels. No query appears in both the practice and the exam pairs, so tuning the prompt cannot help the exam through a shared query.
 
 ### Weighted kappa, with a tiny example
 **Plain agreement** (share of equal answers) can look good by luck. **Kappa** asks: how much better than luck is the judge? 1 = perfect, 0 = no better than luck. **Weighted** means a near miss (Exact vs Partial) costs 1 and a far miss (Exact vs Irrelevant) costs 2.

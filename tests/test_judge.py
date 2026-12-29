@@ -32,7 +32,7 @@ def test_parse_label_returns_none_for_anything_else(text):
 def test_split_sample_sizes_labels_and_excluded_queries():
     pool = pd.DataFrame(
         [{"query_id": q, "query": f"q{q}", "product_id": p, "label": p % 3}
-         for q in range(20) for p in range(30)]
+         for q in range(400) for p in range(3)]
     )
     practice, exam = split_sample(pool, excluded={"q0"}, seed=0)
     assert practice.label.value_counts().to_dict() == {2: 34, 1: 33, 0: 33}
@@ -40,6 +40,7 @@ def test_split_sample_sizes_labels_and_excluded_queries():
     both = pd.concat([practice, exam])
     assert not both.duplicated(["query_id", "product_id"]).any()
     assert 0 not in set(both.query_id)
+    assert not set(practice.query_id) & set(exam.query_id)
 
 
 def test_blind_records_hold_only_the_allowed_fields():
