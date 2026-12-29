@@ -18,7 +18,7 @@ Ranker v1 beat the hybrid (RRF) by +0.0215. We scored the same two lists three t
 | 1 (Partial) | 0.848 | 0.851 | +0.0025 | [-0.0048, +0.0102] |
 | 2 (Exact) | 0.825 | 0.812 | **-0.0134** | [-0.0216, -0.0054] |
 
-The gain is there, gone, or reversed depending on a guess. The reason: in the top 10s, RRF shows 554 blank products and the ranker only 414. Treating blanks as 0 helps whoever shows fewer of them. The real answer is somewhere between, and only looking at the products can tell. (The first interval differs from the earlier [+0.0104, +0.0327] only through random resampling.)
+The gain is there, gone, or reversed depending on a guess. The reason: in the top 10s, RRF shows 554 blank products and the ranker only 414. Treating blanks as 0 helps whoever shows fewer of them. These three rows are **not limits**: each gives every blank the same value. If the two systems' blanks differ in quality (say the ranker's are mostly good and RRF's mostly bad, or the reverse), the true gain can be larger than +0.022 or smaller than -0.013. Only looking at the products can tell. (The first interval differs from the earlier [+0.0104, +0.0327] only through random resampling.)
 
 "Blanks" here means the blanks in the pool below; the best possible ranking used by NDCG includes the filled values.
 
@@ -45,12 +45,12 @@ All blank products in the top 10 of **BM25, dense, RRF or ranker v1**: **1,661 p
 - **Resumable.** Every answer is written to Google Drive as soon as it exists. After a disconnect, ids already answered are skipped.
 
 ## The model
-**Main judge: `Qwen/Qwen3-14B`, loaded in 4-bit** (bitsandbytes), thinking mode off. Version (Hugging Face commit): `40c069824f4251a91eefaf281ebe4c544efd3e18`.
+**Main judge: Qwen3-14B, already shrunk to 4 bits:** `unsloth/Qwen3-14B-bnb-4bit`, thinking mode off. Version (Hugging Face commit): `b455922269e4678c84f854fe38a6993d73614a1e`.
 
 Why this one:
-- **Size.** 14.8 billion parameters at 4 bits is about 7.5 GB of weights; with working memory I estimate 9 to 10 GB, inside the T4's 16 GB (about 15 usable). This is an estimate until we load it.
-- **Newer options.** Qwen has released newer generations since (up to Qwen4), but their sizes are 9B or 27B and up, not about 14B. `Qwen3.5-9B` is newer and would fit more easily; we chose size over age, as you asked for about 14B.
-- **Cost.** Colab downloads about 30 GB of full weights each new session before shrinking them.
+- **Size.** About 10 GB to download (not the 30 GB of the full model). With working memory I expect 10 to 11 GB on the T4's 16 GB (about 15 usable). This is an estimate until we load it.
+- **Source.** Unsloth is not the model's author, but it is a widely used publisher of shrunk copies, the files are plain weight files (`safetensors`) with no code of their own, and the method (bitsandbytes NF4) is the one we had planned to apply ourselves. Qwen's own shrunk copy (`Qwen3-14B-AWQ`) uses a different method that needs a library no longer maintained, so we did not take it.
+- **Newer options.** Qwen has released newer generations since, but their sizes are 9B or 27B and up, not about 14B.
 
 **Backup judge: Claude Code in a fresh session**, started in a separate folder (outside this project) that holds only the blind file and the guidelines. We record its model name too.
 
@@ -79,11 +79,22 @@ Six pairs, as numbers (Exact 2, Partial 1, Irrelevant 0):
 
 Four of six answers are equal (67%), yet kappa is only 0.40, mostly because of the one far miss. Our bar is 0.6.
 
-## Why we do this, and the weaknesses
-- **Why:** it turns "somewhere between +0.022 and -0.013" into a measured number.
+## A judge that leans one way
+Kappa says how often the judge is wrong, not **which way**. A judge that is too kind would add points to whichever system shows more blanks. So we check this separately.
+
+1. **On the 200 exam pairs** we show the table of human answer against judge answer, and the average of (judge minus human). 0 means no lean, +0.2 means the judge is kind, -0.2 strict.
+2. **What does a judge answer really mean?** The exam is balanced (a third of each label), but the real blanks are probably not. We may not copy the exam's mix. Instead we work out the real mix from what the judge said about the blanks, corrected by its error rates.
+
+   Tiny example with two labels. In the exam the judge says "good" for 90% of good products and for 30% of bad ones. On the blanks it says "good" 45% of the time. If a share *g* of the blanks is really good: 0.9*g* + 0.3(1 - *g*) = 0.45, so *g* = 0.25. Then "the judge said good" really means good with 0.9 x 0.25 / 0.45 = **50%**. Had we used the balanced exam mix we would have said 75%, too kind.
+3. **Redraw 1,000 times.** Each time: (a) nudge the error rates within what 200 pairs can tell us (they are not exact), (b) work out the mix of the blanks, (c) draw a label for every blank, (d) compute v1 minus RRF. We report the range of the 1,000 results and how many are above zero.
+
+This assumes the judge makes the same kinds of mistakes on blanks as on human-labeled pairs. It cannot catch a lean that depends on something else, such as kindness to long names.
+
+## Why we do this, and the weaknesses## Why we do this, and the weaknesses
+- **Why:** it replaces a guess (the same value for every blank) with a judgment of each product.
 - **The judge is a model, not a person.** Its mistakes can lean one way, for example kind to long, keyword-rich names, which the ranker also likes. Kappa does not show which way it leans, so we also look at the table of human answer against judge answer.
 - **The exam is balanced, the real pool is not.** Equal thirds make all three labels testable, but kappa on the real mix could differ.
-- **It sees only name, class and description.** Where the description is missing, the judge has little to go on.
+- **It sees only name, class and the first 200 words of the description.** Where the description is missing, the judge has little to go on.
 - **It may have seen WANDS in its training** (the data is public). We cannot check this.
 - **The practice set favours whatever we tune.** Only the exam number counts.
 - **Judged only for these four systems.** A future system would bring new blank products.
@@ -95,10 +106,10 @@ Four of six answers are equal (67%), yet kappa is only 0.40, mostly because of t
 | Qwen or the backup | which judge takes the exam |
 | description length in the prompt | how much the judge can read, against speed and memory |
 
-Fixed: temperature 0, the model version, the 0.6 bar, the kind of kappa (linear weights).
+Fixed: temperature 0 (the model always takes its top answer), the model version, the 0.6 bar, linear weights, 200 description words, at most 5 prompt versions.
 
 ## Rules fixed before any judging (`docs/decisions.md`)
 1. Use the judge only if weighted kappa on the 200 exam pairs is **at least 0.6**.
-2. The ranker's gain counts as confirmed only if the 95% interval of v1 minus RRF with the filled labels is **above zero**. Otherwise we report it as **unproven**.
+2. The ranker's gain counts as confirmed only if the 95% interval of v1 minus RRF with the filled labels is **above zero** **and** at least 950 of the 1,000 redraws are above zero. Otherwise we report it as **unproven**.
 3. Original and filled scores are always shown side by side.
 4. Judge labels are for **evaluation only**, never for training.
