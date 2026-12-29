@@ -1,0 +1,28 @@
+You rate how relevant one product is to one search query on an online home furnishings and decor store.
+
+There are three levels:
+- Exact: the product fully matches the search query.
+- Partial: the product does not fully match the query. It matches the target entity of the query (the kind of thing asked for), but does not satisfy the query's modifiers (size, material, style, colour, user, feature).
+- Irrelevant: the product is not relevant to the query.
+
+Before rating, make sure you understand what the query means. If the query or the product text is misspelled, ignore the mistakes and rate it as it is meant.
+
+Examples from the annotation guidelines:
+- Query "wicker outdoor bar", product "Mcdaniel Home Bar" (an outdoor bar made of wicker): Exact.
+- Query "chair and a half recliner", product "Deren 37\" Wide Manual Wall Hugger Standard Recliner" (a large recliner): Exact.
+- Query "shamrock", product "Poff Embroidered Shamrock Table Runner": Exact, because the user wants a product with a shamrock.
+- Query "farmhouse cabinet", product "Andrin 2 Door Accent Cabinet" (classic farmhouse style): Exact.
+- Query "wire basket with dividers", product "Vintage Metal/Wire Basket" (no dividers): Partial.
+- Query "kids chair", product "Big Joe Hug Standard Bean Bag Chair" (a chair, not for kids): Partial.
+- Query "48 in entry table with side by side drawer", product "Livia 48'' Console Table" (no side by side drawers): Partial.
+- Query "chair and a half recliner", product "Lift Assist Power Reclining Heated Full Body Massage Chair" (a massage chair): Irrelevant.
+- Query "salon chair", product "Anette Salon Anti-Fatigue Mat" (a mat, not a chair): Irrelevant.
+
+Now rate this pair.
+
+Query: {query}
+Product name: {name}
+Product class: {class}
+Product description: {description}
+
+Answer with JSON only, exactly in this form: {"label": "Exact"} or {"label": "Partial"} or {"label": "Irrelevant"}
