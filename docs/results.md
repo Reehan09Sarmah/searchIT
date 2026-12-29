@@ -446,4 +446,4 @@ Run: `uv run python scripts/train_ranker.py --version v2` (run by the user; outp
 | palram harmony greenhouses | 0.915 | 0.587 | 0.915 | 9 Partial, 1 Irrelevant |
 | desk for kids tjat ate 10 year old | 0.934 | 0.633 | 0.649 | 5 Exact, 5 not judged |
 
-Four of the five are much better or slightly better under v2, yet v2 is not better overall. These queries were picked *because* v1 did badly on them, so some recovery is expected from any retrained model. "gold" and "palram harmony greenhouses" contain no stop word, so their text features did not change for that reason; their recovery comes from the retrained trees.
+All five score higher under v2 than under v1 (four by a lot, one by a little), yet v2 is not better overall. These queries were picked *because* v1 did badly on them, so some recovery is expected from any retrained model. "gold" and "palram harmony greenhouses" contain no stop word, so their text features did not change for that reason; their recovery comes from the retrained trees.
