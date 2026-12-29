@@ -421,3 +421,29 @@ Asked after the loss analysis. No feature was changed because of it.
 - **`dense_score` and `dense_gap`** are *real* for every product: the cosine is computed against all 42,994 vectors, not only the top 1000. For "gold", 117 of the 500 shortlist rows are outside dense's top 1000: their cosine is 0.426 to 0.520 (median 0.493), against 0.520 to 0.670 (median 0.560) inside, and `dense_gap` is 0.150 to 0.244 (inside 0.000 to 0.150). For this query the cut is clean: the best outside product has the same cosine as the worst inside one.
 - **Across all queries**, 16% of shortlist rows (38,446) are outside dense's top 1000; their median cosine is 0.578 against 0.678 inside, but the ranges overlap (outside up to 0.755, inside down to 0.442), so for some queries the placeholder 1001 hides a high cosine. Among judged rows the Exact share is 6.1% outside against 20.7% inside, which is why the placeholder looks like a bad sign to the trees.
 - **"gold" runs the other way:** among its judged shortlist rows, 49 of 50 outside dense's top 1000 are Exact (98%), against 122 of 129 (95%) inside. The ranker's ten picks were 5 Exact and 5 not judged, so this loss, like three of the other four, is partly unjudged products counting as 0, not proven bad products. (The loss analysis called "gold" unexplained; the cause of the move, `name_overlap`, still stands.)
+
+## Ranker v2 (stop words ignored, `query_length` added): NOT adopted
+
+Run: `uv run python scripts/train_ranker.py --version v2` (run by the user; output in `data/ranker_v2/`). Rules in `docs/decisions.md`, including two amendments recorded before the run.
+
+| comparison (second minus first), NDCG@10 | queries | mean diff | 95% interval | improved | worse | same |
+|---|---|---|---|---|---|---|
+| **v2 minus v1 (decides)** | 480 | **+0.0027** | **[-0.0042, +0.0100]** | 27.6% | 27.8% | 44.7% |
+| with a stop word (information only) | 61 | +0.0019 | [-0.0262, +0.0342] | 29.5% | 39.3% | 31.1% |
+| without (information only) | 419 | +0.0029 | [-0.0037, +0.0098] | 27.3% | 26.1% | 46.7% |
+
+- **Decision: v1 stays.** The interval includes zero.
+- For reference only: v2 scores 0.792 ± 0.027 and is +0.0242 [+0.0147, +0.0342] over the RRF order (v1: 0.789, +0.0215). v2's variant A won in all 5 folds; variant B again does not beat RRF (-0.0015).
+- **The ablation changed between v1 and v2.** In v2, removing RRF (-0.0114) or BM25 (-0.0098) does lower NDCG@10, with intervals below zero; in v1 it did not. The v1 reading "RRF can be rebuilt, so it is replaceable" therefore does not hold for every trained model: single-group ablation results here are not stable across retraining.
+
+### The five v1 loss queries with v2 (information only)
+
+| query | RRF | v1 | v2 | v2 top 10 |
+|---|---|---|---|---|
+| desk for kids | 1.000 | 0.351 | 1.000 | 10 Exact |
+| gold | 0.905 | 0.476 | 0.922 | 9 Exact, 1 not judged |
+| pictures to hang over fireplace | 0.765 | 0.370 | 0.704 | 2 Partial, 8 not judged |
+| palram harmony greenhouses | 0.915 | 0.587 | 0.915 | 9 Partial, 1 Irrelevant |
+| desk for kids tjat ate 10 year old | 0.934 | 0.633 | 0.649 | 5 Exact, 5 not judged |
+
+Four of the five are much better or slightly better under v2, yet v2 is not better overall. These queries were picked *because* v1 did badly on them, so some recovery is expected from any retrained model. "gold" and "palram harmony greenhouses" contain no stop word, so their text features did not change for that reason; their recovery comes from the retrained trees.
