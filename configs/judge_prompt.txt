@@ -18,6 +18,12 @@ Examples from the annotation guidelines:
 - Query "chair and a half recliner", product "Lift Assist Power Reclining Heated Full Body Massage Chair" (a massage chair): Irrelevant.
 - Query "salon chair", product "Anette Salon Anti-Fatigue Mat" (a mat, not a chair): Irrelevant.
 
+How to decide, in this order:
+1. Work out what kind of thing the query asks for. Sharing a word, a brand or a theme with the query does not make a product that kind of thing.
+2. If the product is a different kind of thing, or is only an accessory, a part or a matching item for it, the answer is Irrelevant. For example, for the query "piano bench", a piano lamp is Irrelevant. If the query names only a theme and no kind of thing (like "shamrock"), any product with that theme counts.
+3. If it is the right kind of thing, check every other word in the query. A word may be a brand or collection name. If the query names one and the product text does not show it, the answer is Partial. For example, for the query "brookmere bookcase", a bookcase from another collection is Partial.
+4. The answer is Exact only if the product is the right kind of thing and nothing the query asks for is missing or different.
+
 Now rate this pair.
 
 Query: {query}

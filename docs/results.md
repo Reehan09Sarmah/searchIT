@@ -447,3 +447,27 @@ Run: `uv run python scripts/train_ranker.py --version v2` (run by the user; outp
 | desk for kids tjat ate 10 year old | 0.934 | 0.633 | 0.649 | 5 Exact, 5 not judged |
 
 All five score higher under v2 than under v1 (four by a lot, one by a little), yet v2 is not better overall. These queries were picked *because* v1 did badly on them, so some recovery is expected from any retrained model. "gold" and "palram harmony greenhouses" contain no stop word, so their text features did not change for that reason; their recovery comes from the retrained trees.
+
+## LLM judge: practice pairs (Qwen3-14B 4-bit)
+
+These 100 pairs are for tuning the prompt. The 0.6 bar applies to the 200 exam pairs, not to these.
+
+| Prompt | Version | Kappa | Same answer | Judge minus human | Unreadable |
+|---|---|---|---|---|---|
+| v1 | `ba6ef95f7535` | 0.500 | 63 / 100 | +0.380 | 0 |
+
+v1 by label (rows human, columns judge):
+
+| | Exact | Partial | Irrelevant |
+|---|---|---|---|
+| Exact | 31 | 3 | 0 |
+| Partial | 14 | 19 | 0 |
+| Irrelevant | 7 | 13 | 13 |
+
+**What we found.** The judge is generous: 34 answers are higher than the human's and 3 are lower.
+
+- **Shared word taken as a match.** An item with the same word, brand or theme (a chair mat for a carpet query) gets Partial or Exact.
+- **Names ignored.** A brand or collection in the query that the product text never shows still gets Exact.
+- **Some human labels look doubtful** (a 5-drawer dresser marked Irrelevant for "storage dresser"), so full agreement is not reachable.
+
+**What changed in v2** (version `513103db60c2`): a four-step "How to decide" list above the pair, with made-up examples. It is the second of at most five versions.
