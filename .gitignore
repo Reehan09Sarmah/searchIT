@@ -11,3 +11,7 @@ data/
 .env
 
 .cache/
+*.zip
+*.safetensors
+*.onnx
+*.onnx.data

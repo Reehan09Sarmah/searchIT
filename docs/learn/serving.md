@@ -17,13 +17,13 @@ In the tests we made five models. Each learned from some searches and was examin
 
 We ship **one of these students**. Another idea was to train a new model on all 480 searches. It would have studied more, but then **no unseen search would be left to examine it**. We prefer a model we can test.
 
-**Which one: fold 1** (pointwise, 2 passes, reranker score alone). It is the first fold that chose this setting. We did **not** pick it by looking at test scores. Picking the student with the best exam mark and then quoting that mark would flatter us.
+**Which one: fold 1** (pointwise, 2 passes, reranker score alone). "pointwise, 2 passes, alone" is the only full setting that two folds chose (1 and 4), and fold 1 is the first of them. That tie-break is arbitrary, and was fixed before looking at either fold's test score. We did **not** pick it by looking at test scores. Picking the student with the best exam mark and then quoting that mark would flatter us.
 
 **What we will report**, on fold 1's own 96 searches:
 
 | | What it tells us |
 |---|---|
-| Fold 1 model against RRF, same 96 searches, with a 95% interval | the fair comparison for the model we ship |
+| Fold 1 model, slow and fast, against RRF, same 96 searches, with 95% intervals | the fair comparison for what we ship |
 | 0.863, from all five models on all searches | the mark of the *method*, shown next to it |
 
 The two are not measured on the same searches, so their difference means little. And 96 is few searches, so the interval will be wide. It may include zero even though the method as a whole passed.
@@ -111,7 +111,7 @@ The model gives a raw number such as 2.3 or -4.1. We propose to squeeze it into 
 
 **Weaknesses:**
 - **One model learned from fewer searches** (305) than a model trained on all 480 would.
-- **The 96-search score is for the slow, full version.** The fast version is checked only on validation searches, so its own exam mark is not measured.
+- **The fast version is what we ship,** so it gets its own score on the 96 searches too, once, after its speed settings are fixed. That score changes nothing.
 - **The speed check uses five models,** and only one of them is shipped. It shows what shrinking does to this *kind* of model.
 - **The check skips unlabeled products,** as validation always did. It cannot see a change that only involves those.
 - **Speed depends on the machine.** A busy or unplugged laptop will be slower.
