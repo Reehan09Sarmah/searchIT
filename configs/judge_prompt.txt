@@ -20,9 +20,9 @@ Examples from the annotation guidelines:
 
 How to decide, in this order:
 1. Work out what kind of thing the query asks for. Sharing a word, a brand or a theme with the query does not make a product that kind of thing.
-2. If the product is a different kind of thing, or is only an accessory, a part or a matching item for it, the answer is Irrelevant. For example, for the query "piano bench", a piano lamp is Irrelevant. If the query names only a theme and no kind of thing (like "shamrock"), any product with that theme counts.
-3. If it is the right kind of thing, check every other word in the query. A word may be a brand or collection name. If the query names one and the product text does not show it, the answer is Partial. For example, for the query "brookmere bookcase", a bookcase from another collection is Partial.
-4. The answer is Exact only if the product is the right kind of thing and nothing the query asks for is missing or different.
+2. Ask: would a shopper looking for that kind of thing accept this product as one, even if not the one they wanted? If not, the answer is Irrelevant. This includes an accessory, a part or a matching item. For example, for the query "piano bench", a piano lamp is Irrelevant. If the query names only a theme and no kind of thing (like "shamrock"), any product with that theme counts.
+3. If it is the right kind of thing, check the other words in the query. A word that is not an ordinary English word is probably a brand or collection name. If the product text does not show that name, the answer is Partial. For example, for the query "brookmere bookcase", a bookcase from another collection is Partial.
+4. An ordinary describing word is satisfied if the product clearly fits it, even when the text does not use that word. It is not satisfied if the text says something different, or does not show a specific feature the query asks for. If everything is satisfied, the answer is Exact, otherwise Partial.
 
 Now rate this pair.
 

@@ -455,6 +455,7 @@ These 100 pairs are for tuning the prompt. The 0.6 bar applies to the 200 exam p
 | Prompt | Version | Kappa | Same answer | Judge minus human | Unreadable |
 |---|---|---|---|---|---|
 | v1 | `ba6ef95f7535` | 0.500 | 63 / 100 | +0.380 | 0 |
+| v2 | `513103db60c2` | 0.516 | 64 / 100 | +0.260 | 0 |
 
 v1 by label (rows human, columns judge):
 
@@ -471,3 +472,7 @@ v1 by label (rows human, columns judge):
 - **Some human labels look doubtful** (a 5-drawer dresser marked Irrelevant for "storage dresser"), so full agreement is not reachable.
 
 **What changed in v2** (version `513103db60c2`): a four-step "How to decide" list above the pair, with made-up examples. It is the second of at most five versions.
+
+**v2 result.** Kappa rose by 0.016, which is within chance on 100 pairs. It fixed several brand-name and licensed-product mistakes but became too literal: a crib bedding set lost "Exact" for "infant girl crib bedding" because the text does not say "infant". Chair mats were still "Partial" for a carpet query.
+
+**What changed in v3** (`467bbf79bb88`): step 2 now asks whether a shopper would accept the product as that kind of thing; ordinary describing words no longer need to appear in the text.
