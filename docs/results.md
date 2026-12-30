@@ -603,7 +603,7 @@ Not planned in advance, so it decides nothing. With blanks as 0, RRF beat dense 
 
 ## Reranker: ADOPTED
 
-A cross-encoder (`ms-marco-MiniLM-L6-v2`) reads the search and the product together and reorders RRF's top 50. Rules fixed beforehand: `docs/decisions.md`, "Reranker" rows. Scored once with `scripts/score_rerank.py`, after the frozen judge had labeled all 354 new blanks. 479 searches can be scored (one has no relevant product at all with blanks as 0).
+A cross-encoder (`ms-marco-MiniLM-L6-v2`) reads the search and the product together and reorders RRF's top 50. Rules fixed beforehand: `docs/decisions.md`, "Reranker" rows. Scored once with `scripts/score_rerank.py`, after the frozen judge had labeled all 354 new blanks. 479 searches can be scored (one has no Exact or Partial product at all).
 
 ### All six systems
 
@@ -677,7 +677,7 @@ The reasons are our reading of the two top 10s, not a proven cause.
 | hardwood beds | 0.374 → 0.882 | RRF mixed in hardwood flooring; the reranker keeps solid wood beds. |
 | pedistole sink | 0.398 → 0.863 | RRF showed a dish rack and faucets; the reranker shows sinks. Neither shows a pedestal sink. |
 | beds that have leds | 0.136 → 0.600 | RRF put LED strip lights first; the reranker puts beds first, though most names show no LEDs. |
-| one alium way | 0.148 → 0.520 | **Not a real improvement.** This is a brand neither system knows; both lists are mostly Irrelevant. The gain comes from moving one product the judge called Partial to the top. |
+| one alium way | 0.148 → 0.520 | **Not a real improvement.** This is a brand neither system knows; both lists are mostly Irrelevant. The gain comes from two products the judge rated kindly (a window film, Partial; a wall shelf, Exact) moving to the top. |
 | kraus ... faucet oletto | 0.772 → 0.472 | The reranker followed the brand "kraus" and pulled in Kraus colanders and strainers. |
 | salon chair | 0.900 → 0.680 | Office chairs named "beauty salon chair" (Partial) rose above salon and massage chairs (Exact). |
 | croscill ashton | 1.000 → 0.780 | A Croscill comforter set (Irrelevant) went first: brand followed, "ashton" dropped. |
