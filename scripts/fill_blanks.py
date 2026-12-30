@@ -7,7 +7,7 @@ from make_judge_files import OUT, top10_by_system
 from searchit.data import gains_by_query, load_labels
 from searchit.eval.compare import paired_comparison
 from searchit.eval.metrics import mean_skipping_none
-from searchit.fill import confusion_counts, ndcg_scores, redraw_labels, with_blanks
+from searchit.fill import confusion_counts, ndcg_scores, redraw_gains, with_blanks
 from searchit.judge import linear_weighted_kappa, parse_label
 
 BAR, REDRAWS, NEEDED, SEED = 0.6, 1000, 950, 0
@@ -51,20 +51,8 @@ def main():
         shown = [judged[q, p] for q, ids in top[name].items() for p in ids if (q, p) in judged]
         print(f"{name}: {len(shown)} blanks, judged " + ", ".join(f"{NAMES[g]} {shown.count(g)}" for g in (2, 1, 0)))
 
-    rng, table = np.random.default_rng(SEED), confusion_counts(exam["label"].astype(int), exam["judge"])
-    touched = set(fill["query_id"])
-    part = {name: {q: ids for q, ids in ranked.items() if q in touched} for name, ranked in top.items()}
-    fixed = {pair: [scores[pair[0]][q] - scores[pair[1]][q] for q in human
-                    if q not in touched and scores[pair[1]][q] is not None] for pair in PAIRS}
-    gains, mixes = {pair: [] for pair in PAIRS}, []
-    for _ in range(REDRAWS):
-        labels, mix = redraw_labels(table, answers, rng)
-        filled = with_blanks({q: human.get(q, {}) for q in touched}, blanks, labels)
-        drawn = {name: ndcg_scores(part[name], filled) for name in {name for pair in PAIRS for name in pair}}
-        for new, old in PAIRS:
-            changed = [drawn[new][q] - drawn[old][q] for q in touched if drawn[old][q] is not None]
-            gains[new, old].append(np.mean(fixed[new, old] + changed))
-        mixes.append(mix)
+    table = confusion_counts(exam["label"].astype(int), exam["judge"])
+    gains, mixes = redraw_gains(top, human, scores, blanks, answers, table, PAIRS, REDRAWS, SEED)
     print("judge's answers on the blanks: " + ", ".join(f"{NAMES[g]} {(answers == g).mean():.0%}" for g in (2, 1, 0)))
     print("estimated true mix:            " + ", ".join(f"{NAMES[g]} {np.mean(mixes, axis=0)[g]:.0%}" for g in (2, 1, 0)))
     above = {}

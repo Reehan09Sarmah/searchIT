@@ -37,3 +37,25 @@ def redraw_labels(exam_table, answers, rng, steps=GIBBS_STEPS):
         mix = rng.dirichlet(labels + 1)
     limits = label_chances(error_rates, mix).cumsum(axis=0)[:, answers]
     return np.minimum((rng.random(len(answers)) > limits).sum(axis=0), 2), mix
+
+
+def missing_labels(top, gains):
+    return sorted({(q, p) for ranked in top.values() for q, ids in ranked.items() for p in ids if p not in gains.get(q, {})})
+
+
+def redraw_gains(top, human, scores, blanks, answers, table, pairs, redraws=1000, seed=0):
+    rng = np.random.default_rng(seed)
+    touched = {q for q, _ in blanks}
+    part = {name: {q: ids for q, ids in ranked.items() if q in touched} for name, ranked in top.items()}
+    fixed = {pair: [scores[pair[0]][q] - scores[pair[1]][q] for q in human
+                    if q not in touched and scores[pair[1]][q] is not None] for pair in pairs}
+    gains, mixes = {pair: [] for pair in pairs}, []
+    for _ in range(redraws):
+        labels, mix = redraw_labels(table, answers, rng)
+        filled = with_blanks({q: human.get(q, {}) for q in touched}, blanks, labels)
+        drawn = {name: ndcg_scores(part[name], filled) for name in {name for pair in pairs for name in pair}}
+        for new, old in pairs:
+            changed = [drawn[new][q] - drawn[old][q] for q in touched if drawn[old][q] is not None]
+            gains[new, old].append(np.mean(fixed[new, old] + changed))
+        mixes.append(mix)
+    return gains, mixes

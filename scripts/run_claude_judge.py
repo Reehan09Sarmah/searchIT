@@ -15,8 +15,8 @@ EMPTY_FOLDER = ROOT.parent / "searchit-judge-backup"
 
 
 def load_pairs(part):
-    if part == "check":
-        return [json.loads(line) for line in (JUDGE / "blind_check.jsonl").read_text(encoding="utf-8").splitlines()]
+    if part in ("check", "rerank"):
+        return [json.loads(line) for line in (JUDGE / f"blind_{part}.jsonl").read_text(encoding="utf-8").splitlines()]
     practice = set((JUDGE / "upload" / "practice_ids.txt").read_text().split())
     rows = [json.loads(line) for line in (JUDGE / "upload" / "blind.jsonl").read_text(encoding="utf-8").splitlines()]
     return [r for r in rows if r["id"] not in practice]
@@ -24,9 +24,11 @@ def load_pairs(part):
 
 def main():
     parser = argparse.ArgumentParser(description="Judge pairs with Claude Haiku in shuffled batches.")
-    parser.add_argument("part", choices=["check", "final"], help="final = 200 exam pairs mixed with the unlabeled pairs")
+    parser.add_argument("part", choices=["check", "final", "rerank"], help="final = exam mixed with unlabeled pairs; rerank = new blanks")
     parser.add_argument("--prompt", choices=PROMPTS, required=True)
     args = parser.parse_args()
+    if args.part == "rerank" and args.prompt != "v4":
+        raise SystemExit("The reranker blanks are judged with the frozen prompt v4 only.")
     out = JUDGE / f"answers_{args.part}_{args.prompt}.jsonl"
     if args.part == "final" and any(path != out for path in JUDGE.glob("answers_final_*.jsonl")):
         raise SystemExit("The exam was already started with another prompt. It can only be taken once.")
