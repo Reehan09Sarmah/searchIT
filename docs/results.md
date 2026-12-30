@@ -506,3 +506,22 @@ v4 by label (rows human, columns judge):
 - **The notes are not always right.** One "lowes tile" pair lists "lowes" as missing and the other does not. In the rug set pair the listed name comes from the product, not the query, so that label is right for a wrong reason.
 - **What caused it.** The four rules reuse v2 and v3 wording, which had not fixed these pairs. The notes and the three filled-in examples are new, but they came together, so we cannot separate them.
 - **Caution.** This prompt was tuned on these same pairs, so the exam score may well be lower.
+
+### Backup judge: Claude Haiku 5.5 on the same 100 pairs
+
+| Judge (prompt v4) | Kappa | 95% interval | Same answer | Judge minus human | Unreadable |
+|---|---|---|---|---|---|
+| Qwen3-14B 4-bit | 0.678 | [0.53, 0.80] | 76 / 100 | +0.040 | 0 |
+| Claude Haiku 5.5 | **0.737** | [0.60, 0.85] | 80 / 100 | +0.070 | 0 |
+
+Haiku by label (rows human, columns judge):
+
+| | Exact | Partial | Irrelevant |
+|---|---|---|---|
+| Exact | 29 | 4 | 1 |
+| Partial | 4 | 27 | 2 |
+| Irrelevant | 2 | 7 | 24 |
+
+- **Haiku takes the exam**, by the rule fixed in advance: the higher practice kappa wins.
+- **The lead is not proven.** Haiku minus Qwen is +0.059, interval [-0.04, +0.17]. Only Haiku was right on 11 pairs, only Qwen on 7, both on 69, neither on 13.
+- **Not the same conditions.** Haiku read all 100 pairs in one message; Qwen read one pair at a time. The prompt was tuned on Qwen's mistakes, not Haiku's.
