@@ -457,6 +457,7 @@ These 100 pairs are for tuning the prompt. The 0.6 bar applies to the 200 exam p
 | v1 | `ba6ef95f7535` | 0.500 | 63 / 100 | +0.380 | 0 |
 | v2 | `513103db60c2` | 0.516 | 64 / 100 | +0.260 | 0 |
 | v3 | `467bbf79bb88` | 0.499 | 63 / 100 | +0.310 | 0 |
+| v4 | `cb8a2607146e` | **0.678** | 76 / 100 | +0.040 | 0 |
 
 v1 by label (rows human, columns judge):
 
@@ -487,3 +488,21 @@ Of the 100 pairs, 56 were right with all three prompts, 15 changed between promp
 - The other 2 are Exact products the judge called Partial.
 
 **What changed in v4** (`cb8a2607146e`): the judge writes three short notes before the label (what is asked for, what the product is, which names are not shown). Step 2 goes back to the v2 wording, because v3's "would a shopper accept it" test found fewer Irrelevant products (12 against 16).
+
+### v4 result: notes before the label
+
+v4 by label (rows human, columns judge):
+
+| | Exact | Partial | Irrelevant |
+|---|---|---|---|
+| Exact | 26 | 6 | 2 |
+| Partial | 5 | 26 | 2 |
+| Irrelevant | 2 | 7 | 24 |
+
+- **Kappa 0.678**, 95% interval [0.53, 0.80] (resampling the 86 practice queries). Against v2, the best earlier prompt: +0.162, interval [+0.03, +0.30].
+- **Of the 29 pairs that were always wrong, 15 are now right:** 9 of the 17 "related is not Partial" pairs and 6 of the 10 "unmatched name" pairs.
+- **The kindness is almost gone:** +0.040, was +0.260 to +0.380. 13 answers are now too high and 11 too low.
+- **The cost:** 5 of the 56 pairs that were always right are now wrong, and correct Exact answers fell to 26 (27 to 31 before).
+- **The notes are not always right.** One "lowes tile" pair lists "lowes" as missing and the other does not. In the rug set pair the listed name comes from the product, not the query, so that label is right for a wrong reason.
+- **What caused it.** The four rules reuse v2 and v3 wording, which had not fixed these pairs. The notes and the three filled-in examples are new, but they came together, so we cannot separate them.
+- **Caution.** This prompt was tuned on these same pairs, so the exam score may well be lower.
