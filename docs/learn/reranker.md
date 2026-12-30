@@ -90,6 +90,24 @@ Same four products, better order. That is all a reranker can do.
 
 We try both and let the validation searches choose.
 
+### The final order: alone, or mixed with RRF
+The model learns from only about 307 searches, so it can make odd mistakes. RRF may steady it. Validation chooses, per fold:
+
+- **(a) alone:** sort by the reranker's score.
+- **(b) merged:** give each product points for its place in *both* lists, with our RRF formula (k = 100, equal weights), and sort by the total.
+
+A tiny example:
+
+| Product | RRF place | Reranker place | Merged points |
+|---|---|---|---|
+| A | 1 | 3 | 1/101 + 1/103 = 0.01961 |
+| B | 2 | 1 | 1/102 + 1/101 = 0.01971 |
+| C | 3 | 2 | 1/103 + 1/102 = 0.01951 |
+
+Alone gives B, C, A. Merged gives **B, A, C**: RRF pulls A back above C. When two products tie (places 1 and 2 against places 2 and 1), the one RRF had higher stays higher.
+
+The untrained model is shown on its own score only.
+
 ### What it may learn from
 - **Human labels only.** Never the AI judge's labels. If we trained on the judge and then scored with the judge, the model could win by copying the judge's mistakes.
 - **Unlabeled products are left out.** "Nobody looked" is not "Irrelevant". Calling them Irrelevant would teach the model to avoid unlabeled products, which is the same mistake that made ranker v1 look better than it was.
@@ -138,6 +156,7 @@ A shopper waits for this step, so we will time it: the time to rerank 50 product
 | Way of learning | Pointwise or listwise | chosen on validation |
 | Number of passes over the data | Too few: learns little. Too many: memorises | 1 to 4, chosen on validation |
 | Learning rate | How big each nudge is | 0.00002, fixed |
+| Final order | Trust the reranker alone, or let RRF steady it | chosen on validation |
 | Text length | How much of the product it can read | 256 tokens, fixed; same product text as dense search |
 
 ## Why we use it, and its weaknesses
