@@ -561,3 +561,15 @@ Kappa **0.749** (95% interval [0.63, 0.85]), same answer 80 / 100, judge minus h
 - **Why v5 lost.** It called 16 products Partial or Exact that v4 correctly called Irrelevant. Reading the query first did not stop the bending: for "alter furniture" it wrote "furniture protection" because the products were furniture covers. The wider note ("what is not shown") may also invite Partial: a wrong kind of product was noted as a missing detail.
 - **The size of the gap is uncertain.** v4 minus v5 is +0.098, interval [-0.01, +0.23], and 10 of those 16 products belong to one query ("alter furniture").
 - **v4 is not just fitted to the practice pairs.** On searches it was never tuned on it scores 0.759, against 0.737 in practice. The Irrelevant check pairs come from the top 50 and may be easier than the exam's top 10 ones.
+
+### The exam: 200 pairs, taken once (Haiku, prompt v4)
+
+**Linear weighted kappa 0.763: passed** (at least 0.6 needed). Same answer 163 / 200, no unreadable answers. Two of the 1,861 pairs were missing from the first replies and were asked again, as planned.
+
+| Human \ judge | Exact | Partial | Irrelevant |
+|---|---|---|---|
+| Exact | 63 | 3 | 0 |
+| Partial | 8 | 57 | 2 |
+| Irrelevant | 4 | 20 | 43 |
+
+**The judge leans kind:** judge minus human is +0.155, mostly from 20 Irrelevant products it called Partial. The 1,000 redraws are there to test whether this lean could create the ranker's gain.
