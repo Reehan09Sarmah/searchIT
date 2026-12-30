@@ -9,3 +9,4 @@
 2. User runs the notebook; score the practice pairs; adjust the prompt (at most 5 versions).
 3. Backup judge once with the final prompt; pick Qwen or backup.
 4. STOP until the user has seen the practice results. Then: exam 200 once, kappa, lean table, the unlabeled pairs, filled scores, 1,000 redraws.
+5. Done: prompt v4 frozen, exam passed once (kappa 0.763), blanks filled (`scripts/fill_blanks.py`), gain unproven.

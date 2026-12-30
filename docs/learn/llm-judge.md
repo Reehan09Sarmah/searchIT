@@ -92,7 +92,7 @@ Kappa says how often the judge is wrong, not **which way**. A judge that is too 
 
 This assumes the judge makes the same kinds of mistakes on blanks as on human-labeled pairs. It cannot catch a lean that depends on something else, such as kindness to long names.
 
-## Why we do this, and the weaknesses## Why we do this, and the weaknesses
+## Why we do this, and the weaknesses
 - **Why:** it replaces a guess (the same value for every blank) with a judgment of each product.
 - **The judge is a model, not a person.** Its mistakes can lean one way, for example kind to long, keyword-rich names, which the ranker also likes. Kappa does not show which way it leans, so we also look at the table of human answer against judge answer.
 - **The exam is balanced, the real pool is not.** Equal thirds make all three labels testable, but kappa on the real mix could differ.

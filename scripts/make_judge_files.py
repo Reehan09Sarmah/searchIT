@@ -16,20 +16,25 @@ PROMPT = ROOT / "configs" / "judge_prompt.txt"
 BACKUP = ROOT.parent / "searchit-judge-backup"
 
 
-def top10_pool():
+def top10_by_system():
     table = load_features()
     run = json.loads((ROOT / "data" / "ranker" / "run.json").read_text(encoding="utf-8"))
     models = {}
     for fold in run["folds"]:
         model = lgb.Booster(model_file=str(ROOT / "data" / "ranker" / f"fold{fold['fold']}_{fold['chosen']}.txt"))
         models.update(dict.fromkeys(fold["test_ids"], model))
-    pairs = []
+    top = {"BM25": {}, "dense": {}, "RRF": {}, "ranker v1": {}}
     for query_id, rows in table.groupby("query_id"):
-        ids = set(rows[rows["bm25_rank"] <= 10]["product_id"])
-        ids |= set(rows[rows["dense_rank"] <= 10]["product_id"])
-        ids |= set(rows.sort_values("rrf_position")["product_id"].head(10))
-        ids |= set(ranked_ids(rows, models[query_id].predict(rows[FEATURES]))[:10])
-        pairs += [(query_id, product_id) for product_id in sorted(ids)]
+        for name, column in (("BM25", "bm25_rank"), ("dense", "dense_rank")):
+            top[name][query_id] = rows[rows[column] <= 10].sort_values(column)["product_id"].tolist()
+        top["RRF"][query_id] = rows.sort_values("rrf_position")["product_id"].head(10).tolist()
+        top["ranker v1"][query_id] = ranked_ids(rows, models[query_id].predict(rows[FEATURES]))[:10]
+    return top
+
+
+def top10_pool():
+    top = top10_by_system()
+    pairs = [(q, p) for q in top["RRF"] for p in sorted({p for ranked in top.values() for p in ranked[q]})]
     return pd.DataFrame(pairs, columns=["query_id", "product_id"])
 
 

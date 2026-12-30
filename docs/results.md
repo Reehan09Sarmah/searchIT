@@ -325,6 +325,8 @@ The query has 1,148 labeled products: **0 Exact, 757 Partial**, 391 Irrelevant; 
 
 ## Learning to rank, LambdaMART (Stage 5)
 
+> **Later check:** with the unlabeled products filled in by a judge, the gain over RRF shrinks to +0.0037 and is **unproven**. See "Filled labels" at the end.
+
 Run: `uv run python scripts/train_ranker.py` (full run, run by the user in their own terminal; output in `data/ranker/`, gitignored). Rules and settings were recorded in `docs/decisions.md` before the first run. LightGBM `LGBMRanker`, objective `lambdarank`, **`label_gain = [0, 1, 2]`** (confirmed from the saved model parameters: `[0, 1, 2]`), 13 features, trained on the 240,000-row hybrid shortlist (480 queries x top 500 of the `configs/hybrid.yaml` hybrid). 5-fold split by query, 96 test queries per fold. Per fold: 20% of the training queries held back as validation, 12 settings x 2 variants, at most 500 trees, early stopping after 50 trees without improvement; no refit on the full training set. Variant A: unjudged = 0. Variant B: trained on judged rows only. Both are validated and scored on all 500 rows with unjudged = 0. The variant with the higher validation NDCG@10 is "the ranker" of that fold.
 
 ### NDCG@10 (mean ± std over the 5 test folds)
@@ -573,3 +575,26 @@ Kappa **0.749** (95% interval [0.63, 0.85]), same answer 80 / 100, judge minus h
 | Irrelevant | 4 | 20 | 43 |
 
 **The judge leans kind:** judge minus human is +0.155, mostly from 20 Irrelevant products it called Partial. The 1,000 redraws are there to test whether this lean could create the ranker's gain.
+
+## Filled labels: is the ranker's gain real? UNPROVEN
+
+`scripts/fill_blanks.py`. The judge's labels fill the 1,661 blanks in the top 10s. Human labels are never replaced, and nothing is trained on judge labels.
+
+| Blanks count as | BM25 | dense | RRF | ranker v1 | v1 minus RRF | 95% interval |
+|---|---|---|---|---|---|---|
+| 0 (original) | 0.730 | 0.739 | 0.768 | 0.789 | +0.0215 | [+0.0107, +0.0327] |
+| **the judge's label** | 0.784 | 0.840 | 0.839 | 0.842 | **+0.0037** | **[-0.0049, +0.0130]** |
+
+**The rule had two parts, and both were needed:**
+1. Main interval above zero: **no** (it includes zero).
+2. At least 950 of 1,000 redraws above zero: **yes** (1,000 of 1,000; mean +0.0080, range [+0.0038, +0.0124]).
+
+So the gain is reported as **unproven**. Most of the original +0.0215 came from counting blanks as misses: RRF shows 554 blanks and the ranker 414, and the judge calls 77% of RRF's and 79% of the ranker's Exact or Partial.
+
+**Why the two parts disagree.** They ask different questions. The redraws ask "could the judge's mistakes have created this gain on these 480 queries?" (no). The main interval asks "would the gain hold on other queries?" (cannot say): the ranker is better on 29% of queries, worse on 28% and equal on 43%. The redraws keep the queries fixed, so their narrow range is not evidence that the gain holds in general.
+
+**The judge is kind on the blanks.** It answered Exact 24%, Partial 44%, Irrelevant 32%. Corrected for its exam mistakes, the estimate is Exact 18%, Partial 34%, Irrelevant 48%. The filled scores in the table are therefore probably somewhat too high for every system.
+
+### Exploratory: dense search alone catches up
+
+Not planned in advance, so it decides nothing. With blanks as 0, RRF beat dense by +0.0292 [+0.0150, +0.0433]. With filled labels the difference is -0.0012 [-0.0127, +0.0097], and ranker v1 minus dense is +0.0025 [-0.0073, +0.0122]. Dense has the most blanks (804), so counting them as 0 hurt it most. RRF still beats BM25 (+0.0549 [+0.0431, +0.0675]). These rows use the judge's labels as given, with no correction for its kindness, which could favour the system with the most blanks: dense.
