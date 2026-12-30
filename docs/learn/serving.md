@@ -5,28 +5,31 @@ So far we ran experiments: score 480 searches, compare numbers. Now we want one 
 
     search("7qt slow cooker")   ->   10 products, each with name, class and score
 
-Three jobs stand in the way: make **one** model out of five, make it **fast**, and join the steps into **one path**.
+Three jobs stand in the way: pick **one** model out of five, make it **fast**, and join the steps into **one path**. There is no new training.
 
-## 1. Five models become one
-In the tests we made five models. Each learned from some searches and was tested on the rest, which it had never seen. That is like five students who each study four chapters and are examined on the fifth: the marks are fair because nobody saw the questions.
+## 1. Which of the five models we ship
+In the tests we made five models. Each learned from some searches and was examined on **96 searches it never saw**. It is like five students who each skip one chapter and are examined on it.
 
-For real use we want the best student, not five. So we train **one final model on all 480 searches**. More study material, so it should be at least as good.
+    fold 1's 480 searches
+      |-- 305  learned from
+      |--  76  used to choose its setting (never learned from)
+      +--  96  never seen at all: its fair exam
 
-But then **no unseen search is left to test it on**. So it has no test score of its own.
+We ship **one of these students**. Another idea was to train a new model on all 480 searches. It would have studied more, but then **no unseen search would be left to examine it**. We prefer a model we can test.
 
-- **0.863 describes the method** ("fine-tune this model this way, and it reaches about this"). It is not the final model's mark.
-- Also, in the test each fold chose its own settings. The final model uses one fixed setting.
+**Which one: fold 1** (pointwise, 2 passes, reranker score alone). It is the first fold that chose this setting. We did **not** pick it by looking at test scores. Picking the student with the best exam mark and then quoting that mark would flatter us.
 
-### Which setting, and why
-| Fold | Chosen in the test |
+**What we will report**, on fold 1's own 96 searches:
+
+| | What it tells us |
 |---|---|
-| 0 | listwise, 4 passes, merged with RRF |
-| 1 | pointwise, 2 passes, alone |
-| 2 | listwise, 4 passes, alone |
-| 3 | pointwise, 3 passes, merged with RRF |
-| 4 | pointwise, 2 passes, alone |
+| Fold 1 model against RRF, same 96 searches, with a 95% interval | the fair comparison for the model we ship |
+| 0.863, from all five models on all searches | the mark of the *method*, shown next to it |
 
-We take **pointwise, 2 passes, alone**. Pointwise won 3 of 5 folds, and so did "alone". On validation this setting was on average 0.003 below each fold's winner. Fold 0 is the exception: there it was 0.009 below, close to the worst of the 16.
+The two are not measured on the same searches, so their difference means little. And 96 is few searches, so the interval will be wide. It may include zero even though the method as a whole passed.
+
+### For the demo
+A search fold 1 learned from will tend to look better than a new one. So each example is marked **never seen** (one of the 96) or **seen**. "7qt slow cooker" is one fold 1 **learned from**, so it is not proof of anything for this model. "3/4 size mattress" and "salon chair" are never-seen ones.
 
 ## 2. Making it fast
 Today the reranker needs **1.63 s** for 50 products on your laptop. The target is **under 0.5 s**.
@@ -61,7 +64,7 @@ We stop at the **first** step that is under 0.5 s. A *token* is a word or a piec
 ### Checking that speed did not cost quality
 Rerank the same searches twice with the same model: the slow full way and the fast way. Compare the NDCG@10, search by search.
 
-We use the five test-time models on their own **validation** searches, because they never learned from those. If the fast way could be worse by more than 0.01, you hear about it before we use it.
+We use all five test-time models on their own **validation** searches, because they never learned from those. If the lower end of the interval is below -0.01, we **stop** and you decide.
 
 A tiny example, three searches:
 
@@ -86,14 +89,17 @@ Average change -0.007. With many searches we also get a **95% interval**: the ra
         RRF: mix the two lists, keep the top 50 ...............    1 ms
           |
           v
-        RERANKER: read search + product, 50 times ............. 1,630 ms
+        look up the text of those 50 products
+          |
+          v
+        RERANKER (fold 1 model): read search + product, 50x ... 1,630 ms
           |
           v
         top 10: name, class, score
 
 About **1.7 s** in total, and the reranker is 97% of it. That is why only the reranker is being sped up. If it reaches 0.5 s, a whole search takes about 0.55 s.
 
-Before the first search, the program must load everything once: the products, the BM25 index, the dense model and its index. On your laptop that took about a minute, mostly loading the language library and model. Later searches do not pay this again.
+Before the first search, the program must load everything once: the products, the BM25 index, the dense model, its index and the reranker. On your laptop that took about a minute, mostly loading the language library and model. Later searches do not pay this again.
 
 These are middle values over 30 searches.
 
@@ -104,8 +110,9 @@ The model gives a raw number such as 2.3 or -4.1. We propose to squeeze it into 
 **Why:** a better order is useless if a shopper has left before it appears.
 
 **Weaknesses:**
-- **The final model is untested.** We trust the method, not a measured score.
-- **The speed check borrows other models.** The test-time models have their own settings, so the check shows what shrinking does to this *kind* of model, not to the final one exactly.
+- **One model learned from fewer searches** (305) than a model trained on all 480 would.
+- **The 96-search score is for the slow, full version.** The fast version is checked only on validation searches, so its own exam mark is not measured.
+- **The speed check uses five models,** and only one of them is shipped. It shows what shrinking does to this *kind* of model.
 - **The check skips unlabeled products,** as validation always did. It cannot see a change that only involves those.
 - **Speed depends on the machine.** A busy or unplugged laptop will be slower.
 - **The whole catalogue is held in memory,** which is fine for 42,994 products but not for millions.
@@ -116,4 +123,4 @@ The model gives a raw number such as 2.3 or -4.1. We propose to squeeze it into 
 | Number format | 32-bit or 8-bit: speed against precision | 8-bit |
 | Tokens read | Shorter is faster, sees less of the product | 256, then 128 if needed |
 | Products reranked | Fewer is faster, lower ceiling | 50, then 30 if needed |
-| Training setting | How the final model learns | fixed: pointwise, 2 passes, alone |
+| Which fold model | Which one is shipped | fixed: fold 1 |
