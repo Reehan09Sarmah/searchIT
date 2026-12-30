@@ -600,3 +600,88 @@ So the gain is reported as **unproven**. Most of the original +0.0215 came from 
 Not planned in advance, so it decides nothing. With blanks as 0, RRF beat dense by +0.0292 [+0.0150, +0.0433]. With filled labels the difference is -0.0012 [-0.0127, +0.0097], and ranker v1 minus dense is +0.0025 [-0.0073, +0.0122]. Dense has the most blanks (804), so counting them as 0 hurt it most. RRF still beats BM25 (+0.0549 [+0.0431, +0.0675]). These rows use the judge's labels as given, with no correction for its kindness, which could favour the system with the most blanks: dense.
 
 **Exploratory: the same comparison corrected for the judge's kindness.** The same 1,000 redraws, for dense minus RRF: mean **-0.0070**, range [-0.0138, -0.0014], only **9 of 1,000** above zero. So once the judge's kindness is taken out, dense falls slightly *behind* RRF. The "dense catches up" result above came partly from a kind judge rating dense's 804 blanks too well. The redraws keep the 480 queries fixed, so this does not prove RRF is better on other searches; it does mean the clue in favour of dense is weak.
+
+## Reranker: ADOPTED
+
+A cross-encoder (`ms-marco-MiniLM-L6-v2`) reads the search and the product together and reorders RRF's top 50. Rules fixed beforehand: `docs/decisions.md`, "Reranker" rows. Scored once with `scripts/score_rerank.py`, after the frozen judge had labeled all 354 new blanks. 479 searches can be scored (one has no relevant product at all with blanks as 0).
+
+### All six systems
+
+| System | NDCG@10, blanks as 0 (original) | NDCG@10, filled | Blanks in its top 10s |
+|---|---|---|---|
+| BM25 | 0.730 | 0.782 | 613 |
+| dense | 0.739 | 0.838 | 804 |
+| RRF | 0.768 | 0.837 | 554 |
+| ranker v1 | 0.789 | 0.840 | 414 |
+| reranker, untrained | 0.773 | 0.859 | 605 |
+| **reranker, fine-tuned** | 0.780 | **0.863** | 598 |
+
+The filled numbers for the first four moved a little from the ranker check (RRF 0.839 then, 0.837 now): the new labels found more good products, so the "perfect list" each system is compared with got better.
+
+| Comparison | Original: gain, 95% interval | Filled: gain, 95% interval | Redraws: mean, range, above zero of 1,000 |
+|---|---|---|---|
+| **fine-tuned minus RRF** | +0.0119 [+0.0018, +0.0219] | **+0.0265 [+0.0175, +0.0357]** | +0.0221 [+0.0180, +0.0262], **1,000** |
+| **fine-tuned minus dense** | +0.0411 [+0.0274, +0.0549] | **+0.0251 [+0.0148, +0.0353]** | +0.0284 [+0.0231, +0.0340], **1,000** |
+| fine-tuned minus ranker v1 | -0.0096 [-0.0210, +0.0016] | +0.0228 [+0.0132, +0.0323] | +0.0144 [+0.0086, +0.0195], 1,000 |
+| untrained minus RRF | +0.0053 [-0.0071, +0.0178] | +0.0223 [+0.0121, +0.0329] | not run |
+| untrained minus dense | +0.0345 [+0.0207, +0.0482] | +0.0210 [+0.0098, +0.0321] | not run |
+| fine-tuned minus untrained | +0.0066 [-0.0022, +0.0155] | +0.0042 [-0.0033, +0.0116] | not run |
+
+Only the first two rows decide. **All four conditions hold, so the fine-tuned reranker is adopted.**
+
+### What this does and does not show
+- **Reading both texts together is what helps.** RRF moves from 0.837 to 0.863 filled.
+- **Training on our labels added little that we can show.** Fine-tuned is only +0.0042 above the untrained model, and the interval includes zero.
+- **Against ranker v1 the answer depends on the blanks.** With blanks as 0 v1 looks ahead; filled, the reranker is ahead. v1 was trained with blanks as 0, which favours it on that scale.
+- **The judge is still a judge.** It called the new blanks Exact 26%, Partial 53%, Irrelevant 21% (earlier blanks: 24 / 44 / 32). Corrected for its exam mistakes, all 2,015 blanks are about Exact 18%, Partial 37%, Irrelevant 45%. The redraws allow for this. They assume it makes the same mistakes on the new messages, which held no exam pairs.
+- **The choice differed between folds** (table below), so no one setting is clearly best.
+
+### Validation: what the reranker gained over RRF per fold
+These are **optimistic**: in each fold the best of 16 options was picked on these very searches.
+
+| Fold | RRF | reranker | gain | chosen |
+|---|---|---|---|---|
+| 0 | 0.8773 | 0.8888 | +0.0114 | listwise, 4 passes, merged |
+| 1 | 0.8278 | 0.8556 | +0.0278 | pointwise, 2 passes, alone |
+| 2 | 0.8226 | 0.8502 | +0.0275 | listwise, 4 passes, alone |
+| 3 | 0.8444 | 0.8673 | +0.0229 | pointwise, 3 passes, merged |
+| 4 | 0.8571 | 0.8885 | +0.0314 | pointwise, 2 passes, alone |
+
+They leave unlabeled products out, so they are not comparable with the test numbers above.
+
+### Speed
+Reranking 50 products for one search takes a **median 1.63 s** on the laptop CPU (i5-1135G7, 4 threads, 30 searches, fastest 1.45 s, slowest 2.34 s), not counting loading the model. Measured with the untrained model, which is the same size. That is slow for a search box.
+
+### "7qt slow cooker"
+| Place | RRF (NDCG 0.675) | Fine-tuned (NDCG 0.930) |
+|---|---|---|
+| 1 | 3 qt, Partial | 7 qt, Exact |
+| 2 | 7 qt, Exact | 7 qt, Exact |
+| 3 | 6.5 qt, Partial | 7 qt, Exact |
+| 4 | 7 qt, Exact | 7 qt, Exact |
+| 5 | 6.5 qt, Partial | 7 qt, Exact |
+| 6 | 6.5 qt, Partial | 7 qt, Exact |
+| 7 | 7 qt, Exact | 7 qt, Exact |
+| 8 | 8 qt, Partial | 8 qt, Partial |
+| 9 | 1.5 qt, Partial | 3.7 qt, Partial |
+| 10 | 4 qt, Partial | 8 qt, Partial |
+
+All labels here are human. The seven 7 qt cookers now fill places 1 to 7.
+
+### 5 biggest gains and losses (fine-tuned against RRF, filled)
+The reasons are our reading of the two top 10s, not a proven cause.
+
+| Search | RRF → fine-tuned | What happened |
+|---|---|---|
+| 3/4 size mattress | 0.249 → 1.000 | RRF showed 3 and 4 inch toppers and pads; the reranker shows mattresses. |
+| hardwood beds | 0.374 → 0.882 | RRF mixed in hardwood flooring; the reranker keeps solid wood beds. |
+| pedistole sink | 0.398 → 0.863 | RRF showed a dish rack and faucets; the reranker shows sinks. Neither shows a pedestal sink. |
+| beds that have leds | 0.136 → 0.600 | RRF put LED strip lights first; the reranker puts beds first, though most names show no LEDs. |
+| one alium way | 0.148 → 0.520 | **Not a real improvement.** This is a brand neither system knows; both lists are mostly Irrelevant. The gain comes from moving one product the judge called Partial to the top. |
+| kraus ... faucet oletto | 0.772 → 0.472 | The reranker followed the brand "kraus" and pulled in Kraus colanders and strainers. |
+| salon chair | 0.900 → 0.680 | Office chairs named "beauty salon chair" (Partial) rose above salon and massage chairs (Exact). |
+| croscill ashton | 1.000 → 0.780 | A Croscill comforter set (Irrelevant) went first: brand followed, "ashton" dropped. |
+| mom urn | 1.000 → 0.780 | Vases mentioning "mom" or "mothers day" went above urns. |
+| mattress foam topper queen | 1.000 → 0.781 | Queen foam mattresses (Partial) rose above toppers: "topper" counted too little. |
+
+The pattern: it is better at **what kind of thing** and **which size** was asked for, and can be pulled off course by one strong word such as a brand.

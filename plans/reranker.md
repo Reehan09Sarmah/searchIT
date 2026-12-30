@@ -6,7 +6,7 @@
 
 ### Tasks
 1. Done: `searchit/rerank.py`, `scripts/export_rerank.py`, `notebooks/colab_reranker.ipynb`, `tests/test_rerank.py`.
-2. STOP. The user runs the notebook and brings `rerank_results.zip` back to `data/rerank/results/`.
-3. Write both rerankers' top 10s; the frozen judge labels every new blank. No scores yet.
-4. Score: original and filled side by side, intervals and redraws against RRF and dense (v1 for information). Stop if a top-10 pair has no label.
-5. Time 50 products for one query on the laptop CPU; notebook of examples; results in `docs/results.md`.
+2. Done: the user ran the notebook; results checked (`scripts/rerank_blanks.py`).
+3. Done: 354 new blanks judged.
+4. Done: scored once (`scripts/score_rerank.py`). Adopted.
+5. Done: timing (`scripts/time_rerank.py`), examples and results in `docs/results.md`.
