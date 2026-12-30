@@ -720,6 +720,7 @@ Scored once, after the speed settings were fixed. The judge labeled 16 new blank
 | fast minus slow | +0.0024 [-0.0084, +0.0132] | +0.0053 [-0.0061, +0.0171] |
 
 - **With filled labels the shipped version beats RRF. With blanks as 0 we cannot say**, because the interval includes zero.
+- These filled intervals take the judge's labels as given. The redraws that correct for its kindness were not planned for fold 1 and were not run, and the 16 new labels came from a message with no exam pairs.
 - Fast and slow cannot be told apart here. The validation check, with more searches, leans slightly the other way.
 - The whole method scored 0.863 on all searches. That is a different set of searches, so it is not compared directly with the numbers above.
 
