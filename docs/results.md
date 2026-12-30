@@ -456,6 +456,7 @@ These 100 pairs are for tuning the prompt. The 0.6 bar applies to the 200 exam p
 |---|---|---|---|---|---|
 | v1 | `ba6ef95f7535` | 0.500 | 63 / 100 | +0.380 | 0 |
 | v2 | `513103db60c2` | 0.516 | 64 / 100 | +0.260 | 0 |
+| v3 | `467bbf79bb88` | 0.499 | 63 / 100 | +0.310 | 0 |
 
 v1 by label (rows human, columns judge):
 
@@ -469,10 +470,20 @@ v1 by label (rows human, columns judge):
 
 - **Shared word taken as a match.** An item with the same word, brand or theme (a chair mat for a carpet query) gets Partial or Exact.
 - **Names ignored.** A brand or collection in the query that the product text never shows still gets Exact.
-- **Some human labels look doubtful** (a 5-drawer dresser marked Irrelevant for "storage dresser"), so full agreement is not reachable.
+- **A few human labels look doubtful** (a 5-drawer dresser marked Irrelevant for "storage dresser"), but this explains little of the gap; see "Why the score is stuck" below.
 
 **What changed in v2** (version `513103db60c2`): a four-step "How to decide" list above the pair, with made-up examples. It is the second of at most five versions.
 
 **v2 result.** Kappa rose by 0.016, which is within chance on 100 pairs. It fixed several brand-name and licensed-product mistakes but became too literal: a crib bedding set lost "Exact" for "infant girl crib bedding" because the text does not say "infant". Chair mats were still "Partial" for a carpet query.
 
 **What changed in v3** (`467bbf79bb88`): step 2 now asks whether a shopper would accept the product as that kind of thing; ordinary describing words no longer need to appear in the text.
+
+### Why the score is stuck (after v3)
+
+Of the 100 pairs, 56 were right with all three prompts, 15 changed between prompts, and **29 were wrong every time**. For each of the 29 we looked at how humans labeled other products of the same class for the same query: in 22 cases the human label is the more common one there, in 4 the judge's is, and 3 have too few to tell. So the human labels are mostly consistent and the judge follows a different rule:
+
+- **Related is not Partial (17 pairs, human says Irrelevant).** For "carpet 5x6" the judge calls a chair mat Partial; humans marked all 27 other chair mats Irrelevant.
+- **An unmatched name rules out Exact (10 pairs, human says Partial, judge says Exact).** For "annex dresser", 322 of the 323 other dressers are Partial.
+- The other 2 are Exact products the judge called Partial.
+
+**What changed in v4** (`cb8a2607146e`): the judge writes three short notes before the label (what is asked for, what the product is, which names are not shown). Step 2 goes back to the v2 wording, because v3's "would a shopper accept it" test found fewer Irrelevant products (12 against 16).

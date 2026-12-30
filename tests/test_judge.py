@@ -24,6 +24,10 @@ def test_parse_label_reads_the_json_answer():
     assert parse_label('{"label": "Irrelevant"}') == 0
 
 
+def test_parse_label_survives_notes_and_inch_marks():
+    assert parse_label('{"asked_for": "48" table", "product_is": "lamp", "label": "Irrelevant"}') == 0
+
+
 @pytest.mark.parametrize("text", ["", "Exact", '{"label": "Maybe"}', '{"label": '])
 def test_parse_label_returns_none_for_anything_else(text):
     assert parse_label(text) is None

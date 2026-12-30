@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 
@@ -13,8 +14,9 @@ MARKER = "Now rate this pair."
 
 def backup_input(prompt, pairs):
     return (prompt.split(MARKER)[0]
-            + "Rate every pair below, each on its own. Print one line of JSON per pair and nothing else, "
-            + 'in the form {"id": "p00000", "label": "Exact"}.\n\n' + pairs)
+            + "Rate every pair below, each on its own. Print one line of JSON per pair and nothing else. "
+            + 'Start each line with the id of the pair, as in {"id": "p00000", and then continue as described here.\n'
+            + prompt.split("{description}")[1] + "\nThe pairs:\n" + pairs)
 
 
 def main():
@@ -26,8 +28,9 @@ def main():
                            text=True, encoding="utf-8", check=True).stdout
     answers = {}
     for line in reply.splitlines():
-        if parse_label(line) is not None:
-            answers[json.loads(line[line.index("{"):line.rindex("}") + 1])["id"]] = line
+        found = re.search(r'"id"\s*:\s*"(p\d{5})"', line)
+        if found and parse_label(line) is not None:
+            answers[found.group(1)] = line
     ids = [json.loads(line)["id"] for line in pairs.splitlines()]
     OUT.write_text("".join(
         json.dumps({"id": i, "raw": answers.get(i, ""), "prompt_hash": "backup", "model": MODEL}) + "\n" for i in ids

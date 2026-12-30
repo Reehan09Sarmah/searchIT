@@ -1,4 +1,3 @@
-import json
 import random
 import re
 
@@ -25,14 +24,8 @@ def linear_weighted_kappa(human, judge):
 
 
 def parse_label(text):
-    found = re.search(r"\{[^{}]*\}", text)
-    if not found:
-        return None
-    try:
-        label = json.loads(found.group())["label"]
-    except (ValueError, KeyError):
-        return None
-    return GAIN.get(str(label).strip().lower())
+    found = re.findall(r'"label"\s*:\s*"(\w+)"', text)
+    return GAIN.get(found[-1].lower()) if found else None
 
 
 def _balanced(pool, sizes, seed):

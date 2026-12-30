@@ -20,7 +20,7 @@ Examples from the annotation guidelines:
 
 How to decide, in this order:
 1. Work out what kind of thing the query asks for. Sharing a word, a brand or a theme with the query does not make a product that kind of thing.
-2. Ask: would a shopper looking for that kind of thing accept this product as one, even if not the one they wanted? If not, the answer is Irrelevant. This includes an accessory, a part or a matching item. For example, for the query "piano bench", a piano lamp is Irrelevant. If the query names only a theme and no kind of thing (like "shamrock"), any product with that theme counts.
+2. If the product is a different kind of thing, or is only an accessory, a part or a matching item for it, the answer is Irrelevant. For example, for the query "piano bench", a piano lamp is Irrelevant. If the query names only a theme and no kind of thing (like "shamrock"), any product with that theme counts.
 3. If it is the right kind of thing, check the other words in the query. A word that is not an ordinary English word is probably a brand or collection name. If the product text does not show that name, the answer is Partial. For example, for the query "brookmere bookcase", a bookcase from another collection is Partial.
 4. An ordinary describing word is satisfied if the product clearly fits it, even when the text does not use that word. It is not satisfied if the text says something different, or does not show a specific feature the query asks for. If everything is satisfied, the answer is Exact, otherwise Partial.
 
@@ -31,4 +31,13 @@ Product name: {name}
 Product class: {class}
 Product description: {description}
 
-Answer with JSON only, exactly in this form: {"label": "Exact"} or {"label": "Partial"} or {"label": "Irrelevant"}
+Answer with one line of JSON only. Fill in the fields in this order, using at most 8 words for each, and decide the label last:
+- asked_for: the kind of thing the query asks for
+- product_is: the kind of thing this product is
+- names_not_shown: brand or collection names in the query that the product text does not show, or none
+- label: Exact, Partial or Irrelevant
+
+Three made-up examples of the form:
+{"asked_for": "piano bench", "product_is": "lamp for a piano", "names_not_shown": "none", "label": "Irrelevant"}
+{"asked_for": "bookcase", "product_is": "bookcase", "names_not_shown": "brookmere", "label": "Partial"}
+{"asked_for": "piano bench", "product_is": "piano bench", "names_not_shown": "none", "label": "Exact"}

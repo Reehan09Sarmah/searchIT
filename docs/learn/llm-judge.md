@@ -41,6 +41,7 @@ All blank products in the top 10 of **BM25, dense, RRF or ranker v1**: **1,661 p
 - **Mixed.** The 300 human-labeled pairs are shuffled among the 1,661 blank ones, so the judge cannot tell which is which.
 - **One pair per request.** One product cannot influence the judgment of another. (The first plan grouped a whole query into one request to save API calls; on Colab there are no API limits.)
 - **Instructions.** The WANDS annotation guidelines (what Exact, Partial and Irrelevant mean) go in the prompt, taken from the WANDS authors' published material, not from our memory. Answer in JSON.
+- **Short notes first (from prompt v4).** Before the label, the judge writes what the query asks for, what the product is, and which names are missing. A model writes one word at a time, and each word builds on the ones before it. With "carpet" and "chair mat" already written down, it is harder to call them a match. Weakness: longer answers are slower, and a wrong note leads to a wrong label.
 - **Temperature 0:** the model always takes its most likely answer, so a rerun gives the same result on the same setup.
 - **Resumable.** Every answer is written to Google Drive as soon as it exists. After a disconnect, ids already answered are skipped.
 
