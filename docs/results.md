@@ -539,3 +539,13 @@ Kappa **0.749** (95% interval [0.63, 0.85]), same answer 80 / 100, judge minus h
 - **Sonnet takes the exam**, by the rule fixed before this run: the highest practice kappa of the three wins.
 - **It is level with Haiku in practice.** Sonnet minus Haiku is +0.012, interval [-0.06, +0.10]; against Qwen +0.071, interval [-0.04, +0.20]. Sonnet and Haiku gave the same label on 94 of 100 pairs.
 - All three judges miss 11 of the 100 pairs.
+
+### Can the prompt be better for Claude? (v5)
+
+**What the Haiku mistakes show.** In several of its 20 practice misses, the note "asked for" had been bent towards the product: for "merlyn 6" it wrote "Merlyn 6 light chandelier" because the product was a chandelier. That is a general weakness, not one odd pair.
+
+**Two rules we tested and rejected.** We looked at human labels for 121 other queries (not practice, exam or check):
+- "If the text does not mention a detail, let it pass." Wrong: with one query word missing from the text, humans say Partial for 73% of products and Exact for 19%.
+- "If the query is only a name, other products are Irrelevant." No support: the few such queries there were labeled Partial.
+
+**What v5 changes** (only general things, following Anthropic's prompt guide for Claude): the purpose of the ratings is explained; pairs come first and instructions last; each part sits in its own tag; the query is read before the product; the note on missing names now covers any missing detail; four varied made-up examples. Its score on the 180 fresh check pairs decides whether it replaces v4.

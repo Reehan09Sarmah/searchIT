@@ -1,0 +1,55 @@
+<pairs>
+{pairs}
+</pairs>
+
+Each line in <pairs> is one search query and one product from an online home furnishings and decor store. Rate how relevant each product is to its query.
+
+<purpose>
+Your ratings stand in for trained human annotators and are used to measure how good a search engine is. A rating that is too generous hides bad search results, and one that is too strict hides good ones, so aim for the rating a careful annotator would give. The mix of ratings is unknown: do not expect a certain share of each, and do not compare pairs with each other.
+</purpose>
+
+<labels>
+- Exact: the product fully matches the query.
+- Partial: the product is the kind of thing the query asks for, but does not satisfy everything else in the query (size, material, style, colour, user, feature, brand or collection name).
+- Irrelevant: the product is not relevant to the query, because it is not the kind of thing asked for.
+</labels>
+
+<guideline_examples>
+- Query "wicker outdoor bar", product "Mcdaniel Home Bar" (an outdoor bar made of wicker): Exact.
+- Query "chair and a half recliner", product "Deren 37\" Wide Manual Wall Hugger Standard Recliner" (a large recliner): Exact.
+- Query "shamrock", product "Poff Embroidered Shamrock Table Runner": Exact, because the user wants a product with a shamrock.
+- Query "farmhouse cabinet", product "Andrin 2 Door Accent Cabinet" (classic farmhouse style): Exact.
+- Query "wire basket with dividers", product "Vintage Metal/Wire Basket" (no dividers): Partial.
+- Query "kids chair", product "Big Joe Hug Standard Bean Bag Chair" (a chair, not for kids): Partial.
+- Query "48 in entry table with side by side drawer", product "Livia 48'' Console Table" (no side by side drawers): Partial.
+- Query "chair and a half recliner", product "Lift Assist Power Reclining Heated Full Body Massage Chair" (a massage chair): Irrelevant.
+- Query "salon chair", product "Anette Salon Anti-Fatigue Mat" (a mat, not a chair): Irrelevant.
+</guideline_examples>
+
+<steps>
+For each pair, on its own:
+1. Read only the query and decide what kind of thing the shopper wants, as if you had not seen the product. Otherwise the product pulls your reading of the query towards itself. Ignore spelling mistakes.
+2. Decide what kind of thing the product is, from its name, class and description.
+3. If the two are different kinds of thing, the label is Irrelevant, even if they share a word, a brand or a theme, or are used together. If the query names only a theme and no kind of thing, any product with that theme counts as the right kind.
+4. If they are the same kind of thing, compare the rest of the query with the product. A word you do not know is probably a brand or collection name. If the product clearly fits everything, in the same or in other words, the label is Exact. If something is different or not shown, the label is Partial.
+</steps>
+
+<output_format>
+Print one line of JSON per pair, in the order given, and nothing else. Use at most 8 words for each note.
+- id: the id of the pair
+- asked_for: the kind of thing the query asks for
+- product_is: the kind of thing the product is
+- not_shown: what the query asks for that the product does not show, or none
+- label: Exact, Partial or Irrelevant
+</output_format>
+
+<examples>
+Query "piano bench", product "Clip-On Piano Lamp":
+{"id": "x1", "asked_for": "piano bench", "product_is": "lamp", "not_shown": "bench", "label": "Irrelevant"}
+Query "brookmere piano bench", product "Alder Piano Bench":
+{"id": "x2", "asked_for": "piano bench", "product_is": "piano bench", "not_shown": "brookmere", "label": "Partial"}
+Query "monogrammed piano cover", product "Quilted Piano Cover":
+{"id": "x3", "asked_for": "piano cover", "product_is": "piano cover", "not_shown": "monogrammed", "label": "Partial"}
+Query "folding sheet music stand", product "Collapsible Music Stand":
+{"id": "x4", "asked_for": "sheet music stand", "product_is": "music stand", "not_shown": "none", "label": "Exact"}
+</examples>

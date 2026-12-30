@@ -42,7 +42,8 @@ All blank products in the top 10 of **BM25, dense, RRF or ranker v1**: **1,661 p
 - **One pair per request.** One product cannot influence the judgment of another. (The first plan grouped a whole query into one request to save API calls; on Colab there are no API limits.)
 - **Instructions.** The WANDS annotation guidelines (what Exact, Partial and Irrelevant mean) go in the prompt, taken from the WANDS authors' published material, not from our memory. Answer in JSON.
 - **Short notes first (from prompt v4).** Before the label, the judge writes what the query asks for, what the product is, and which names are missing. A model writes one word at a time, and each word builds on the ones before it. With "carpet" and "chair mat" already written down, it is harder to call them a match. Weakness: longer answers are slower, and a wrong note leads to a wrong label.
-- **Temperature 0:** the model always takes its most likely answer, so a rerun gives the same result on the same setup.
+- **When Claude is the judge**, it reads up to 100 pairs per message to save tokens. A pair can then be judged differently because of its neighbours, so the exam pairs stay shuffled among the unlabeled ones: both are judged in the same messages, and the exam score says something about the rest. Claude has no temperature setting here, so a rerun can change a few labels.
+- **Temperature 0 (Qwen):** the model always takes its most likely answer, so a rerun gives the same result on the same setup.
 - **Resumable.** Every answer is written to Google Drive as soon as it exists. After a disconnect, ids already answered are skipped.
 
 ## The model
