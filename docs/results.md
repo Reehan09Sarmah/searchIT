@@ -675,7 +675,7 @@ The reasons are our reading of the two top 10s, not a proven cause.
 |---|---|---|
 | 3/4 size mattress | 0.249 → 1.000 | RRF showed 3 and 4 inch toppers and pads; the reranker shows mattresses. |
 | hardwood beds | 0.374 → 0.882 | RRF mixed in hardwood flooring; the reranker keeps solid wood beds. |
-| pedistole sink | 0.398 → 0.863 | RRF showed a dish rack and faucets; the reranker shows sinks. Neither shows a pedestal sink. |
+| pedistole sink | 0.398 → 0.863 | RRF put a dish rack and a faucet first; the reranker puts sinks first. Neither shows a pedestal sink. |
 | beds that have leds | 0.136 → 0.600 | RRF put LED strip lights first; the reranker puts beds first, though most names show no LEDs. |
 | one alium way | 0.148 → 0.520 | **Not a real improvement.** This is a brand neither system knows; both lists are mostly Irrelevant. The gain comes from two products the judge rated kindly (a window film, Partial; a wall shelf, Exact) moving to the top. |
 | kraus ... faucet oletto | 0.772 → 0.472 | The reranker followed the brand "kraus" and pulled in Kraus colanders and strainers. |
@@ -684,4 +684,4 @@ The reasons are our reading of the two top 10s, not a proven cause.
 | mom urn | 1.000 → 0.780 | Vases mentioning "mom" or "mothers day" went above urns. |
 | mattress foam topper queen | 1.000 → 0.781 | Queen foam mattresses (Partial) rose above toppers: "topper" counted too little. |
 
-The pattern: it is better at **what kind of thing** and **which size** was asked for, and can be pulled off course by one strong word such as a brand.
+The biggest gains came mostly from removing the wrong kind of product. The slow cooker search shows it can use a size, but one example does not prove that in general. A strong word, such as a brand, can still pull it off course.
