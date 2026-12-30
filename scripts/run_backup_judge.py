@@ -6,7 +6,7 @@ import subprocess
 from searchit.dense import ROOT
 from searchit.judge import parse_label
 
-MODEL = "claude-sonnet-5-6"
+MODEL = "claude-haiku-5-5"
 BACKUP = ROOT.parent / "searchit-judge-backup"
 OUT = ROOT / "data" / "judge" / "answers_backup.jsonl"
 MARKER = "Now rate this pair."
