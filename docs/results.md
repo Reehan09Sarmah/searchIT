@@ -598,3 +598,5 @@ So the gain is reported as **unproven**. Most of the original +0.0215 came from 
 ### Exploratory: dense search alone catches up
 
 Not planned in advance, so it decides nothing. With blanks as 0, RRF beat dense by +0.0292 [+0.0150, +0.0433]. With filled labels the difference is -0.0012 [-0.0127, +0.0097], and ranker v1 minus dense is +0.0025 [-0.0073, +0.0122]. Dense has the most blanks (804), so counting them as 0 hurt it most. RRF still beats BM25 (+0.0549 [+0.0431, +0.0675]). These rows use the judge's labels as given, with no correction for its kindness, which could favour the system with the most blanks: dense.
+
+**Exploratory: the same comparison corrected for the judge's kindness.** The same 1,000 redraws, for dense minus RRF: mean **-0.0070**, range [-0.0138, -0.0014], only **9 of 1,000** above zero. So once the judge's kindness is taken out, dense falls slightly *behind* RRF. The "dense catches up" result above came partly from a kind judge rating dense's 804 blanks too well. The redraws keep the 480 queries fixed, so this does not prove RRF is better on other searches; it does mean the clue in favour of dense is weak.

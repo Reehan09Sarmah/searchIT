@@ -11,6 +11,7 @@ from searchit.fill import confusion_counts, ndcg_scores, redraw_labels, with_bla
 from searchit.judge import linear_weighted_kappa, parse_label
 
 BAR, REDRAWS, NEEDED, SEED = 0.6, 1000, 950, 0
+PAIRS = [("ranker v1", "RRF"), ("dense", "RRF")]
 NAMES = ["Irrelevant", "Partial", "Exact"]
 
 
@@ -52,25 +53,27 @@ def main():
 
     rng, table = np.random.default_rng(SEED), confusion_counts(exam["label"].astype(int), exam["judge"])
     touched = set(fill["query_id"])
-    part = {name: {q: ids for q, ids in top[name].items() if q in touched} for name in ("RRF", "ranker v1")}
-    whole = with_blanks(human, blanks, answers)
-    fixed = [v - r for q in top["RRF"] if q not in touched
-             for r, v in [(ndcg_scores({q: top["RRF"][q]}, whole)[q], ndcg_scores({q: top["ranker v1"][q]}, whole)[q])]
-             if r is not None]
-    gains, mixes = [], []
+    part = {name: {q: ids for q, ids in ranked.items() if q in touched} for name, ranked in top.items()}
+    fixed = {pair: [scores[pair[0]][q] - scores[pair[1]][q] for q in human
+                    if q not in touched and scores[pair[1]][q] is not None] for pair in PAIRS}
+    gains, mixes = {pair: [] for pair in PAIRS}, []
     for _ in range(REDRAWS):
         labels, mix = redraw_labels(table, answers, rng)
         filled = with_blanks({q: human.get(q, {}) for q in touched}, blanks, labels)
-        rrf, v1 = ndcg_scores(part["RRF"], filled), ndcg_scores(part["ranker v1"], filled)
-        gains.append(np.mean(fixed + [v1[q] - rrf[q] for q in touched if rrf[q] is not None]))
+        drawn = {name: ndcg_scores(part[name], filled) for name in {name for pair in PAIRS for name in pair}}
+        for new, old in PAIRS:
+            changed = [drawn[new][q] - drawn[old][q] for q in touched if drawn[old][q] is not None]
+            gains[new, old].append(np.mean(fixed[new, old] + changed))
         mixes.append(mix)
-    gains = np.array(gains)
-    low, high = np.percentile(gains, [2.5, 97.5])
-    above = int((gains > 0).sum())
     print("judge's answers on the blanks: " + ", ".join(f"{NAMES[g]} {(answers == g).mean():.0%}" for g in (2, 1, 0)))
     print("estimated true mix:            " + ", ".join(f"{NAMES[g]} {np.mean(mixes, axis=0)[g]:.0%}" for g in (2, 1, 0)))
-    print(f"{REDRAWS} redraws: mean {gains.mean():+.4f}, range [{low:+.4f}, {high:+.4f}], {above} above zero")
-    print("CONFIRMED" if gain["ci_low"] > 0 and above >= NEEDED else "UNPROVEN")
+    above = {}
+    for (new, old), values in gains.items():
+        low, high = np.percentile(values, [2.5, 97.5])
+        above[new, old] = int((np.array(values) > 0).sum())
+        print(f"{new} minus {old}, {REDRAWS} redraws: mean {np.mean(values):+.4f}, "
+              f"range [{low:+.4f}, {high:+.4f}], {above[new, old]} above zero")
+    print("ranker v1:", "CONFIRMED" if gain["ci_low"] > 0 and above["ranker v1", "RRF"] >= NEEDED else "UNPROVEN")
 
 
 if __name__ == "__main__":
