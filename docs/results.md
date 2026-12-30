@@ -549,3 +549,15 @@ Kappa **0.749** (95% interval [0.63, 0.85]), same answer 80 / 100, judge minus h
 - "If the query is only a name, other products are Irrelevant." No support: the few such queries there were labeled Partial.
 
 **What v5 changes** (only general things, following Anthropic's prompt guide for Claude): the purpose of the ratings is explained; pairs come first and instructions last; each part sits in its own tag; the query is read before the product; the note on missing names now covers any missing detail; four varied made-up examples. Its score on the 180 fresh check pairs decides whether it replaces v4.
+
+### v4 against v5 on the 180 fresh check pairs (Haiku)
+
+| Prompt | Kappa | Same answer | Judge minus human | Irrelevant found (of 60) |
+|---|---|---|---|---|
+| v4 | **0.759** [0.62, 0.85] | 148 / 180 | +0.067 | 46 |
+| v5 | 0.661 | 134 / 180 | +0.178 | 30 |
+
+- **v4 stays and is now frozen**, by the rule fixed in advance. v5 is dropped.
+- **Why v5 lost.** It called 16 products Partial or Exact that v4 correctly called Irrelevant. Reading the query first did not stop the bending: for "alter furniture" it wrote "furniture protection" because the products were furniture covers. The wider note ("what is not shown") may also invite Partial: a wrong kind of product was noted as a missing detail.
+- **The size of the gap is uncertain.** v4 minus v5 is +0.098, interval [-0.01, +0.23], and 10 of those 16 products belong to one query ("alter furniture").
+- **v4 is not just fitted to the practice pairs.** On searches it was never tuned on it scores 0.759, against 0.737 in practice. The Irrelevant check pairs come from the top 50 and may be easier than the exam's top 10 ones.
