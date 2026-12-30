@@ -124,3 +124,11 @@ The model gives a raw number such as 2.3 or -4.1. We propose to squeeze it into 
 | Tokens read | Shorter is faster, sees less of the product | 256, then 128 if needed |
 | Products reranked | Fewer is faster, lower ceiling | 50, then 30 if needed |
 | Which fold model | Which one is shipped | fixed: fold 1 |
+
+## What we measured (after building)
+- The first two speed steps were not enough. The third (8-bit, 128 tokens, 30 products) reranks in **0.42 s**.
+- A whole search takes about **0.42 s**; the other steps were even faster than the times in the diagram above.
+- Full numbers: `docs/results.md`, "Serving".
+
+To try it: `uv run python scripts/search.py "red velvet sofa"`.
+

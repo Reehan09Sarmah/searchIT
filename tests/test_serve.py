@@ -34,7 +34,7 @@ class Words:
 def test_search_returns_ten_products_with_name_class_and_score():
     products = pd.DataFrame({
         "product_id": range(1, 13),
-        "product_name": ["n" * i for i in range(1, 13)],
+        "product_name": ["n" * 20 * i for i in range(1, 13)],
         "product_class": ["Chairs"] * 11 + [np.nan],
         "category hierarchy": np.nan, "product_features": np.nan, "product_description": np.nan,
     })

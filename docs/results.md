@@ -685,3 +685,58 @@ The reasons are our reading of the two top 10s, not a proven cause.
 | mattress foam topper queen | 1.000 → 0.781 | Queen foam mattresses (Partial) rose above toppers: "topper" counted too little. |
 
 The biggest gains came mostly from removing the wrong kind of product. The slow cooker search shows it can use a size, but one example does not prove that in general. A strong word, such as a brand, can still pull it off course.
+
+## Serving: the fold 1 model, made fast
+
+One fold model is shipped (fold 1: pointwise, 2 passes, reranker score alone). Rules fixed beforehand: `docs/decisions.md`, "Serving" rows. All five downloaded models load and match their saved scores (largest difference 0.008 on 5 validation searches each, limit 0.05).
+
+### Speed: the third option was needed
+| Step tried (ONNX, 8-bit) | Median to rerank one search |
+|---|---|
+| 1: 256 tokens, 50 products | 1.095 s |
+| 2: 128 tokens, 50 products | 0.709 s |
+| **3: 128 tokens, 30 products** | **0.418 s** (target 0.5 s) |
+
+It was 1.63 s before. The 8-bit model file is a quarter of the size. 30 searches, laptop CPU.
+
+### Quality check: passed, without much room
+All five fold models on their own validation searches, fast version against the same model at full precision, 256 tokens and 50 products. 275 searches (274 can be scored).
+
+NDCG@10: slow 0.8701, fast 0.8667, change **-0.0035, 95% interval [-0.0086, +0.0010]**. The limit was -0.01 for the lower end.
+
+### Fold 1 on its 96 test searches
+Scored once, after the speed settings were fixed. The judge labeled 16 new blanks first (`docs/serving-blanks.csv`). 95 searches can be scored.
+
+| System | NDCG@10, blanks as 0 | NDCG@10, filled |
+|---|---|---|
+| RRF | 0.773 | 0.832 |
+| fold 1, slow | 0.791 | 0.863 |
+| **fold 1, fast (shipped)** | 0.793 | **0.868** |
+
+| Comparison | Blanks as 0: gain, 95% interval | Filled: gain, 95% interval |
+|---|---|---|
+| slow minus RRF | +0.0177 [-0.0079, +0.0429] | +0.0309 [+0.0070, +0.0570] |
+| **fast minus RRF** | +0.0201 [-0.0047, +0.0453] | **+0.0362 [+0.0138, +0.0612]** |
+| fast minus slow | +0.0024 [-0.0084, +0.0132] | +0.0053 [-0.0061, +0.0171] |
+
+- **With filled labels the shipped version beats RRF. With blanks as 0 we cannot say**, because the interval includes zero.
+- Fast and slow cannot be told apart here. The validation check, with more searches, leans slightly the other way.
+- The whole method scored 0.863 on all searches. That is a different set of searches, so it is not compared directly with the numbers above.
+
+### `search(query)`
+`scripts/search.py`, in `src/searchit/serve.py`. On all 96 test searches it returns the same top 10 as the version that was scored. The score shown is the model's output squeezed into 0 to 1; it is not a probability.
+
+| Step (median of 30 searches) | Time |
+|---|---|
+| BM25 | 1 ms |
+| search to numbers | 18 ms |
+| dense search | 4 ms |
+| RRF | 1 ms |
+| reranker | 391 ms |
+| **total** | **416 ms** |
+
+Loading everything once took 9 s (longer the first time after a restart).
+
+**Two examples, both never seen by the model.** They were picked from the biggest gains and losses above, so they are not typical.
+- **salon chair:** office chairs named "beauty salon chair" fill places 1 to 5, above the salon and massage chairs that humans marked Exact. This is the weakness seen before. Places 1 and 10 show the same product name.
+- **3/4 size mattress:** all ten are mattresses, not the thin toppers RRF showed.
