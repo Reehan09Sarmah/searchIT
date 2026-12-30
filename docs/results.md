@@ -525,3 +525,17 @@ Haiku by label (rows human, columns judge):
 - **Haiku takes the exam**, by the rule fixed in advance: the higher practice kappa wins.
 - **The lead is not proven.** Haiku minus Qwen is +0.059, interval [-0.04, +0.17]. Only Haiku was right on 11 pairs, only Qwen on 7, both on 69, neither on 13.
 - **Not the same conditions.** Haiku read all 100 pairs in one message; Qwen read one pair at a time. The prompt was tuned on Qwen's mistakes, not Haiku's.
+
+### Third candidate: Claude Sonnet 5.6 on the same 100 pairs
+
+Kappa **0.749** (95% interval [0.63, 0.85]), same answer 80 / 100, judge minus human +0.060, no unreadable answers.
+
+| | Exact | Partial | Irrelevant |
+|---|---|---|---|
+| Exact | 29 | 5 | 0 |
+| Partial | 4 | 26 | 3 |
+| Irrelevant | 2 | 6 | 25 |
+
+- **Sonnet takes the exam**, by the rule fixed before this run: the highest practice kappa of the three wins.
+- **It is level with Haiku in practice.** Sonnet minus Haiku is +0.012, interval [-0.06, +0.10]; against Qwen +0.071, interval [-0.04, +0.20]. Sonnet and Haiku gave the same label on 94 of 100 pairs.
+- All three judges miss 11 of the 100 pairs.
