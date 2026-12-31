@@ -747,7 +747,7 @@ Loading everything once took 9 s (longer the first time after a restart).
 `scripts/honest_results.py`. Rules in `docs/decisions.md`. These numbers only describe; the adoption decision is unchanged.
 
 ### Is the first result Exact?
-Searches that have an Exact product somewhere in the shop. A first result no human labeled counts as not Exact.
+Searches that have a human-labeled Exact product somewhere in the shop. "With" and "without" an Exact mean human-labeled, in the filled rows too. A first result no human labeled counts as not Exact.
 
 | Searches | Labels | RRF | Reranker | Difference, 95% interval |
 |---|---|---|---|---|
@@ -772,7 +772,8 @@ Searches that have an Exact product somewhere in the shop. A first result no hum
 | | | filled | 0.811 | 0.916 | +0.105 [+0.003, +0.223] |
 
 - One of the 101 searches without an Exact has nothing relevant at all under human labels, so 100 are scored.
-- **A high score does not mean an exact product was shown:** searches with no Exact still score 0.74 to 0.92.
+- **A high score does not mean an exact product was shown:** searches with no human-labeled Exact still score 0.74 to 0.81 (human labels).
+- On the 100 searches without one, the full reranker gains **+0.000 with human labels** and +0.040 with filled labels. That gain appears only with the judge's labels.
 - Filled labels come from the judge, which leans kind. The fold 1 groups are small.
 
 ### "No exact match found" message: left out
