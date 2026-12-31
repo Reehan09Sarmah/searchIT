@@ -19,40 +19,53 @@ So we also report:
    the shop, how often is it on top?
 2. **NDCG@10 in two groups:** searches with an Exact product, and searches without.
 
-These only describe. The reranker stays adopted whatever they show.
+These only describe. The reranker stays adopted whatever they show. The numbers for all
+480 searches belong to the slower, full reranker, so we also show the shipped fast one on
+fold 1's 96 test searches.
 
 ## The message
 
 The reranker gives every result a score from 0 to 1. If even the top score is low, we
 print: **"No exact match found. Closest results:"**
 
+The message speaks about the **whole list**, so we check all 10 results. Each search
+falls in one group:
+
+- **Exact:** at least one of the 10 is a labeled Exact.
+- **None:** all 10 are labeled and none is Exact.
+- **Unknown:** no labeled Exact, but some of the 10 were never labeled. We cannot say.
+
 A tiny example with the cut-off at 0.60:
 
-| Search | Top score | Is the first result Exact? | Message shown? | Outcome |
+| Search | Top score | Group | Message shown? | Outcome |
 |---|---|---|---|---|
-| A | 0.95 | yes | no | correct silence |
-| B | 0.90 | yes | no | correct silence |
-| C | 0.55 | yes | yes | **wrong warning** |
-| D | 0.40 | no | yes | correct warning |
-| E | 0.45 | no | yes | correct warning |
-| F | 0.85 | no | no | **miss** |
+| A | 0.95 | Exact | no | correct silence |
+| B | 0.90 | Exact | no | correct silence |
+| C | 0.55 | Exact | yes | **wrong warning** |
+| D | 0.40 | none | yes | right warning |
+| E | 0.45 | none | yes | right warning |
+| F | 0.85 | none | no | **miss** |
+| G | 0.50 | unknown | yes | counted apart |
 
-Here 2 of the 3 non-Exact searches are caught, 2 of the 3 warnings are right, and 1 of
-the 3 Exact searches gets a wrong warning. A higher cut-off catches more and also
-accuses more good results.
+Here 2 of the 3 "none" searches are caught, 2 of the 3 judged warnings are right, and 1
+of the 3 "Exact" searches gets a wrong warning.
 
 ## How the cut-off is chosen
 
 ```
-fold 1 validation searches            fold 1 test searches
-(not learned from)                    (96, not used to choose)
-        |                                      |
-  run the shipped fast search            run it once
-        |                                      |
-  highest cut-off with at most  ------>  count right warnings,
-  10% wrong warnings                     wrong warnings, misses
-        |                                      |
-  useful enough? no -> leave it out      still useful? no -> leave it out
+fold 1 validation searches
+        |
+  run the shipped fast search
+        |
+  fewer than 15 "none" searches? ----- yes --> leave the message out
+        |
+  highest cut-off with wrong warnings on at most 10% of "Exact" searches
+        |
+  catches 30% of "none" and 60% of warnings right? -- no --> leave it out
+        |
+  run once on fold 1's 96 test searches
+        |
+  wrong warnings over 20% or under half right? ------ yes --> leave it out
 ```
 
 ## The HF_TOKEN warning
@@ -65,18 +78,17 @@ We will load from the folder first and go online only if the model is not there.
 
 - **A score is not a chance of being right.** "salon chair" scores 0.99 with office chairs
   on top. The message cannot catch a confident mistake.
-- **Few searches.** Fold 1 has about 96 validation searches, so 10% is only a handful and
-  the cut-off may move on other searches.
-- **Missing labels.** A first result that no human labeled cannot be called right or wrong
-  when choosing the cut-off.
-- The message is about the **first** result. An Exact product may still sit lower in the
-  list. We count how often that happens.
+- **Few searches.** Fold 1 has fewer than 100 validation searches, so 10% is only a
+  handful and the cut-off may move on other searches.
+- **Missing labels.** Many top-10 lists hold a product no human labeled. Those searches
+  are "unknown" and teach us nothing, so there may be too few "none" searches to choose
+  a cut-off at all.
 
 ## Knobs
 
 | Knob | Set to | If you raise it |
 |---|---|---|
-| Wrong warnings allowed | 10% of Exact-first searches | higher cut-off, more caught, more good results accused |
+| Wrong warnings allowed | 10% of "Exact" searches | higher cut-off, more caught, more good results accused |
 | Cut-off | chosen by the rule above | warns more often |
 | Bar for "useful" | catch 3 in 10, be right 6 in 10 | the message is dropped more easily |
 
