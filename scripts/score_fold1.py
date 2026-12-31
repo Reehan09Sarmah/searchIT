@@ -54,11 +54,7 @@ def find_blanks():
     print(f"96 searches: live lists match the tested ones; {len(new)} new blanks to judge")
 
 
-def score():
-    if OUT.exists():
-        raise SystemExit(f"Already scored once: {OUT}")
-    top = {name: {int(q): ids for q, ids in ranked.items()} for name, ranked in json.loads(TOP.read_text("utf-8")).items()}
-    human = gains_by_query(load_labels())
+def all_filled(human):
     blanks, answers, _ = judged_blanks()
     labels = [int(a) for a in answers]
     if len(pd.read_csv(LIST)):
@@ -66,7 +62,15 @@ def score():
         blanks += list(zip(key["query_id"], key["product_id"]))
         labels += [new[i] for i in key["id"]]
     assert None not in labels
-    filled = with_blanks(human, blanks, labels)
+    return with_blanks(human, blanks, labels)
+
+
+def score():
+    if OUT.exists():
+        raise SystemExit(f"Already scored once: {OUT}")
+    top = {name: {int(q): ids for q, ids in ranked.items()} for name, ranked in json.loads(TOP.read_text("utf-8")).items()}
+    human = gains_by_query(load_labels())
+    filled = all_filled(human)
     assert not missing_labels(top, filled), "a top-10 pair has no label"
     summary = {}
     for kind, gains in (("original", human), ("filled", filled)):

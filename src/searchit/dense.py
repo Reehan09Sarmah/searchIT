@@ -42,7 +42,10 @@ def dense_text(row, description_words=100):
 def load_model(name, max_seq_length=256):
     from sentence_transformers import SentenceTransformer
 
-    model = SentenceTransformer(name, cache_folder=str(CACHE_DIR))
+    try:
+        model = SentenceTransformer(name, cache_folder=str(CACHE_DIR), local_files_only=True)
+    except OSError:
+        model = SentenceTransformer(name, cache_folder=str(CACHE_DIR))
     model.max_seq_length = max_seq_length
     return model
 
