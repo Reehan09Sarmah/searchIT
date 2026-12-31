@@ -93,3 +93,12 @@ We will load from the folder first and go online only if the model is not there.
 | Bar for "useful" | catch 3 in 10, be right 6 in 10 | the message is dropped more easily |
 
 The exact rules, fixed before any run, are in `docs/decisions.md`.
+
+## What we measured
+
+- The reranker put an Exact product first in 261 of 379 searches, RRF in 249. The gap is
+  too small to be sure it is real.
+- Searches with no Exact product still score high on NDCG@10, so a high score does not
+  mean an exact product was shown.
+- **The message is left out.** Only 6 of 76 validation searches had all 10 results labeled
+  with no Exact. We needed 15, so no cut-off was chosen.

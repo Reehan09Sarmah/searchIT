@@ -741,3 +741,50 @@ Loading everything once took 9 s (longer the first time after a restart).
 **Two examples, both never seen by the model.** They were picked from the biggest gains and losses above, so they are not typical.
 - **salon chair:** office chairs named "beauty salon chair" fill places 1 to 5, above the salon and massage chairs that humans marked Exact. This is the weakness seen before. Places 1 and 10 show the same product name.
 - **3/4 size mattress:** all ten are mattresses, not the thin toppers RRF showed.
+
+## Honest results
+
+`scripts/honest_results.py`. Rules in `docs/decisions.md`. These numbers only describe; the adoption decision is unchanged.
+
+### Is the first result Exact?
+Searches that have an Exact product somewhere in the shop. A first result no human labeled counts as not Exact.
+
+| Searches | Labels | RRF | Reranker | Difference, 95% interval |
+|---|---|---|---|---|
+| all 480, full reranker (379 with an Exact) | human | 249 (65.7%) | 261 (68.9%) | +3.2 points [-0.5, +6.9] |
+| | filled | 263 (69.4%) | 276 (72.8%) | +3.4 points [-0.8, +7.4] |
+| fold 1's 96, shipped fast (80 with an Exact) | human | 51 (63.8%) | 57 (71.3%) | +7.5 points [-2.5, +17.5] |
+| | filled | 53 (66.3%) | 59 (73.8%) | +7.5 points [-2.5, +17.5] |
+
+**We cannot say that the reranker puts an Exact product first more often than RRF.** Every interval includes zero. Unlabeled first results, human labels: 25 (RRF) and 24 of 379; 8 and 2 of 80.
+
+### NDCG@10 with and without an Exact product
+
+| Searches | Group | Labels | RRF | Reranker | Difference, 95% interval |
+|---|---|---|---|---|---|
+| all 480, full | with (379) | human | 0.774 | 0.789 | +0.015 [+0.004, +0.026] |
+| | | filled | 0.832 | 0.854 | +0.023 [+0.013, +0.032] |
+| | without (100) | human | 0.744 | 0.744 | +0.000 [-0.023, +0.024] |
+| | | filled | 0.855 | 0.895 | +0.040 [+0.017, +0.067] |
+| fold 1, fast | with (80) | human | 0.772 | 0.790 | +0.018 [-0.005, +0.043] |
+| | | filled | 0.836 | 0.859 | +0.023 [+0.005, +0.041] |
+| | without (15) | human | 0.778 | 0.807 | +0.029 [-0.063, +0.127] |
+| | | filled | 0.811 | 0.916 | +0.105 [+0.003, +0.223] |
+
+- One of the 101 searches without an Exact has nothing relevant at all under human labels, so 100 are scored.
+- **A high score does not mean an exact product was shown:** searches with no Exact still score 0.74 to 0.92.
+- Filled labels come from the judge, which leans kind. The fold 1 groups are small.
+
+### "No exact match found" message: left out
+Fold 1's 76 validation searches, shipped fast search, whole top 10, human labels:
+
+| Group | Searches |
+|---|---|
+| an Exact among the 10 | 55 |
+| all 10 labeled, none Exact | **6** |
+| unknown (no labeled Exact, something unlabeled) | 15 |
+
+The rule needs at least 15 "none" searches to choose a cut-off. There are 6, so **no cut-off was chosen, the message is not in the search, and the test check was not run.** This does not show that the message cannot work, only that these labels cannot set it up.
+
+### HF_TOKEN warning: fixed
+The dense model now loads from `.cache/huggingface` without contacting the Hub, and goes online only if it is not there. `scripts/search.py` runs without the warning.
